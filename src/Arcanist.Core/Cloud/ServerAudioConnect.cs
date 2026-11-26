@@ -19,12 +19,14 @@ using Track = Arcanist.Core.Application.Catalog.Track;
 namespace Arcanist.Core.Cloud;
 
 /// <summary>
-/// Server audio as an Ultimate Connect device: while the extension is on and the server can play, it is registered in
+/// Server audio as an Ultimate Wave (formerly Ultimate Connect) device: while the extension is on and the server can play, it is registered in
 /// each linked account (the server's, and the users' own who may play on the server) with its own device id, so the
 /// account's apps list it and control it like any other target. Commands arrive on <c>deviceCommands</c> (GraphQL over
 /// WebSocket, as <see cref="UltimateCloudEvents"/>) and run as the account's user: the administrator who linked the
 /// server's account (or the first), or the user whose own account it is, with the same rules as "play to". The playback
 /// state is published on every change and every few seconds while playing, with the last command's id and error.
+/// Wave's own operations go where <c>waveRelay</c> says (<see cref="WaveRelay"/>), asked again on every connection; the
+/// device is registered (<c>touchSyncedDevice</c>) with Ultimate Cloud's API, which keeps the account's devices.
 /// </summary>
 internal sealed class ServerAudioConnect(
     UltimateCloudAuth auth,
@@ -140,11 +142,13 @@ internal sealed class ServerAudioConnect(
     {
         await Task.Yield();
         var wait = TimeSpan.FromSeconds(5);
+        WaveRelay? used = null;
         while (!stoppingToken.IsCancellationRequested && UltimateCloudEvents.EventsUri(options.CurrentValue) is { } uri)
         {
+            var listener = new Listener(this, account);
             try
             {
-                await new Listener(this, account).RunAsync(uri, stoppingToken);
+                await listener.RunAsync(uri, stoppingToken);
                 wait = TimeSpan.FromSeconds(5);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -153,12 +157,13 @@ internal sealed class ServerAudioConnect(
             }
             catch (Exception e)
             {
-                logger.LogDebug(e, "Server audio's Ultimate Connect dropped");
+                logger.LogDebug(e, "Server audio's Ultimate Wave dropped");
                 wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, TimeSpan.FromMinutes(5).Ticks));
             }
             finally
             {
                 _online[account ?? Guid.Empty] = false;
+                used = listener.Wave ?? used;
             }
 
             try
@@ -171,31 +176,62 @@ internal sealed class ServerAudioConnect(
             }
         }
 
-        await GoOfflineAsync(account);
+        // Where it last was; a device that never got that far was never online.
+        if (used is not null)
+            await GoOfflineAsync(account, used);
     }
 
-    private async Task GoOfflineAsync(Guid? account)
+    private async Task GoOfflineAsync(Guid? account, WaveRelay wave)
     {
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await SendAsync(account, "mutation { goOfflineForConnect }", null, timeout.Token);
+            await SendAsync(account, "mutation { goOfflineForConnect }", null, timeout.Token, wave.Api);
         }
         catch (Exception e)
         {
-            logger.LogDebug(e, "Server audio could not go offline in Ultimate Connect");
+            logger.LogDebug(e, "Server audio could not go offline in Ultimate Wave");
         }
     }
 
     private async Task<string> DeviceIdAsync(CancellationToken cancellationToken) =>
         $"arcanist-audio-{(await player.ConfigAsync(cancellationToken)).ConnectDeviceId:N}";
 
-    /// <summary>A call as the audio device, with an account.</summary>
-    private async Task<JsonNode> SendAsync(Guid? account, string query, object? variables, CancellationToken cancellationToken)
+    /// <summary>A call as the audio device, with an account: to Ultimate Cloud's API, or to <paramref name="endpoint"/>.</summary>
+    private async Task<JsonNode> SendAsync(
+        Guid? account, string query, object? variables, CancellationToken cancellationToken, Uri? endpoint = null)
     {
         var device = await DeviceIdAsync(cancellationToken);
         using (UltimateCloudClient.As(account))
-            return await client.SendAsDeviceAsync(device, ClientApp, query, variables, cancellationToken);
+            return await client.SendAsDeviceAsync(device, ClientApp, query, variables, cancellationToken, endpoint);
+    }
+
+    /// <summary>
+    /// Where Wave is for an account: the relay <c>waveRelay</c> names, or Ultimate Cloud's API (subscribed at
+    /// <paramref name="events"/>) while it names none or does not have the query. Any other failure is thrown, so the
+    /// device does not go to the wrong place; the next connection asks again.
+    /// </summary>
+    private async Task<WaveRelay> LocateWaveAsync(Guid? account, Uri events, CancellationToken cancellationToken)
+    {
+        string? url = null;
+        try
+        {
+            var data = await SendAsync(account, "query { waveRelay { url } }", null, cancellationToken);
+            url = data["waveRelay"]?["url"]?.GetValue<string>();
+        }
+        catch (UltimateCloudException e) when (e.Message.Contains("waveRelay", StringComparison.Ordinal))
+        {
+            // A server from before the Wave service: "The field `waveRelay` does not exist…".
+        }
+
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            if (WaveRelay.From(url, options.CurrentValue.ApiUrl) is { } relay)
+                return relay;
+            logger.LogWarning("Ultimate Cloud named a Wave relay that cannot be used ({Url}); using its own API", url);
+        }
+
+        return new WaveRelay(null, events);
     }
 
     /// <summary>The user an account's commands run as: its own user, or for the server's, who linked it (or the first administrator).</summary>
@@ -418,7 +454,7 @@ internal sealed class ServerAudioConnect(
         _ => "STOPPED",
     };
 
-    /// <summary>The playback state as Ultimate Connect takes it.</summary>
+    /// <summary>The playback state as Ultimate Wave takes it.</summary>
     private async Task<object> StateAsync(ServerAudioSnapshot snapshot, string? lastCommandId, string? lastCommandError, CancellationToken cancellationToken)
     {
         var upNext = snapshot.Queue.Skip(snapshot.Index + 1).Take(5).ToList();
@@ -477,6 +513,9 @@ internal sealed class ServerAudioConnect(
         private DateTime _contactAt;
         private string? _name;
 
+        /// <summary>Where this connection's Wave is; null until it is asked.</summary>
+        public WaveRelay? Wave { get; private set; }
+
         private void Signal()
         {
             try
@@ -495,10 +534,11 @@ internal sealed class ServerAudioConnect(
             var cancellationToken = lifetime.Token;
 
             await TouchAsync(cancellationToken);
+            Wave = await connect.LocateWaveAsync(account, uri, cancellationToken);
 
             using var socket = new ClientWebSocket();
             socket.Options.AddSubProtocol("graphql-transport-ws");
-            await socket.ConnectAsync(uri, cancellationToken);
+            await socket.ConnectAsync(Wave.Events, cancellationToken);
             await UltimateCloudEvents.SendAsync(socket, new
             {
                 type = "connection_init",
@@ -513,8 +553,13 @@ internal sealed class ServerAudioConnect(
             using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 handshake.CancelAfter(TimeSpan.FromSeconds(15));
-                while ((await UltimateCloudEvents.ReceiveAsync(socket, handshake.Token))?["type"]?.GetValue<string>() is { } type && type != "connection_ack")
+                while (true)
                 {
+                    // A refused connection_init closes the socket: without its acknowledgement the device is not online.
+                    var type = (await UltimateCloudEvents.ReceiveAsync(socket, handshake.Token))?["type"]?.GetValue<string>()
+                        ?? throw new WebSocketException("Ultimate Wave refused the connection");
+                    if (type == "connection_ack")
+                        break;
                     if (type == "ping")
                         await UltimateCloudEvents.SendAsync(socket, new { type = "pong" }, cancellationToken);
                 }
@@ -524,7 +569,8 @@ internal sealed class ServerAudioConnect(
             await HeartbeatAsync(cancellationToken);
             await PublishAsync(force: true, cancellationToken);
             connect._online[account ?? Guid.Empty] = true;
-            connect.Logger.LogInformation("Server audio is an Ultimate Connect device ({Account})", account?.ToString() ?? "server");
+            connect.Logger.LogInformation("Server audio is an Ultimate Wave device ({Account}, {Relay})",
+                account?.ToString() ?? "server", Wave.Api?.Host ?? "Ultimate Cloud");
 
             var commands = Channel.CreateUnbounded<JsonNode>();
             connect.Player.Changed += Signal;
@@ -544,7 +590,7 @@ internal sealed class ServerAudioConnect(
                             break;
                         case "error":
                         case "complete":
-                            connect.Logger.LogInformation("Ultimate Cloud ended server audio's commands: {Message}", message["payload"]?.ToJsonString());
+                            connect.Logger.LogInformation("Ultimate Wave ended server audio's commands: {Message}", message["payload"]?.ToJsonString());
                             return;
                     }
                 }
@@ -587,7 +633,7 @@ internal sealed class ServerAudioConnect(
         private async Task HeartbeatAsync(CancellationToken cancellationToken)
         {
             await connect.SendAsync(account, "mutation Heartbeat($c: [ConnectCommandType!]!) { connectHeartbeat(capabilities: $c) }",
-                new { c = Capabilities }, cancellationToken);
+                new { c = Capabilities }, cancellationToken, Wave!.Api);
             _contactAt = DateTime.UtcNow;
         }
 
@@ -611,12 +657,12 @@ internal sealed class ServerAudioConnect(
                     }
                     catch (Exception e) when (e is not OperationCanceledException)
                     {
-                        connect.Logger.LogWarning(e, "Server audio could not run an Ultimate Connect command");
+                        connect.Logger.LogWarning(e, "Server audio could not run an Ultimate Wave command");
                         error = await connect.MessageAsync("failed", cancellationToken);
                     }
 
                     if (error is not null)
-                        connect.Logger.LogInformation("Ultimate Connect command {Type} refused: {Error}", command["type"]?.GetValue<string>(), error);
+                        connect.Logger.LogInformation("Ultimate Wave command {Type} refused: {Error}", command["type"]?.GetValue<string>(), error);
                     (_lastCommandId, _lastCommandError) = (id, error);
                     // Acknowledged at once.
                     await PublishAsync(force: true, cancellationToken);
@@ -645,12 +691,12 @@ internal sealed class ServerAudioConnect(
                     }
                     catch (UltimateCloudException e)
                     {
-                        connect.Logger.LogDebug("Server audio could not reach Ultimate Connect: {Error}", e.Code);
+                        connect.Logger.LogDebug("Server audio could not reach Ultimate Wave: {Error}", e.Code);
                     }
                     catch (Exception e) when (e is not OperationCanceledException)
                     {
                         // Tried again in a second; the commands go on meanwhile.
-                        connect.Logger.LogWarning(e, "Server audio could not publish its state to Ultimate Connect");
+                        connect.Logger.LogWarning(e, "Server audio could not publish its state to Ultimate Wave");
                     }
                 }
             }
@@ -681,7 +727,7 @@ internal sealed class ServerAudioConnect(
 
                 var state = await connect.StateAsync(snapshot, _lastCommandId, _lastCommandError, cancellationToken);
                 await connect.SendAsync(account, "mutation Publish($s: ConnectPlaybackStateInput!) { publishPlaybackState(state: $s) { status } }",
-                    new { s = state }, cancellationToken);
+                    new { s = state }, cancellationToken, Wave!.Api);
                 (_published, _publishedPosition, _publishedAt, _contactAt) = (signature, snapshot.PositionMs, now, now);
                 return true;
             }

@@ -78,16 +78,19 @@ public sealed class UltimateCloudClient(IHttpClientFactory clients, UltimateClou
         SendAsync(query, variables, signedIn: false, cancellationToken);
 
     /// <summary>
-    /// Runs an operation as another of this server's devices (its audio output, an Ultimate Connect target), signed
+    /// Runs an operation as another of this server's devices (its audio output, an Ultimate Wave target), signed
     /// in with the account of this flow.
     /// </summary>
-    public Task<JsonNode> SendAsDeviceAsync(string deviceId, string clientApp, string query, object? variables, CancellationToken cancellationToken) =>
-        SendAsync(query, variables, signedIn: true, cancellationToken, (deviceId, clientApp));
+    /// <param name="endpoint">Another GraphQL endpoint that takes the account's token (Ultimate Wave's relay); the API's when null.</param>
+    public Task<JsonNode> SendAsDeviceAsync(
+        string deviceId, string clientApp, string query, object? variables, CancellationToken cancellationToken, Uri? endpoint = null) =>
+        SendAsync(query, variables, signedIn: true, cancellationToken, (deviceId, clientApp), endpoint);
 
     private async Task<JsonNode> SendAsync(
-        string query, object? variables, bool signedIn, CancellationToken cancellationToken, (string Id, string ClientApp)? device = null)
+        string query, object? variables, bool signedIn, CancellationToken cancellationToken, (string Id, string ClientApp)? device = null,
+        Uri? endpoint = null)
     {
-        var url = options.CurrentValue.ApiUrl ?? throw new UltimateCloudException(ErrorCodes.CloudNotConfigured);
+        var url = endpoint?.AbsoluteUri ?? options.CurrentValue.ApiUrl ?? throw new UltimateCloudException(ErrorCodes.CloudNotConfigured);
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
             // Buffered, with a Content-Length: some proxies refuse chunked request bodies.

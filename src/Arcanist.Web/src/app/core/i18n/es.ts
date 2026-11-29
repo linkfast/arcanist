@@ -343,7 +343,7 @@ export const es: Dictionary = {
       desktop: {
         tagline: 'La app de escritorio oficial',
         features:
-          'AI DJ: tu agente de IA favorito pincha para ti, con transiciones por tempo y tonalidad · Ultimate Connect: controla la música de cualquier dispositivo desde otro, también la que suena en este servidor · Tu biblioteca, tus playlists y tus StarTracks, sin conexión cuando haga falta · Visualizaciones y reproducción sin cortes',
+          'AI DJ: tu agente de IA favorito pincha para ti, con transiciones por tempo y tonalidad · Ultimate Wave: controla la música de cualquier dispositivo desde otro, también la que suena en este servidor · Tu biblioteca, tus playlists y tus StarTracks, sin conexión cuando haga falta · Visualizaciones y reproducción sin cortes',
         free: 'Se conecta a este servidor con tu usuario de Arcanist.',
       },
       cloud: {
@@ -462,7 +462,7 @@ export const es: Dictionary = {
         },
         'server-audio': {
           name: 'Audio del servidor',
-          help: 'Los altavoces conectados a este equipo suenan desde «reproducir en» y, con Ultimate Connect, desde cualquier app Ultimate.',
+          help: 'Los altavoces conectados a este equipo suenan desde «reproducir en» y, con Ultimate Wave, desde cualquier app Ultimate.',
         },
       },
       ultimate: {
@@ -1286,7 +1286,7 @@ export const es: Dictionary = {
     UPLOAD:
       'Añadir música a las bibliotecas a las que tiene acceso, desde las apps (por ejemplo, al migrar la biblioteca de Ultimate Desktop).',
     PLAY_ON_SERVER:
-      'Reproducir en el dispositivo de audio del servidor (Audio del servidor) desde los reproductores y Ultimate Connect.',
+      'Reproducir en el dispositivo de audio del servidor (Audio del servidor) desde los reproductores y Ultimate Wave.',
     VIEW_ALL_WISHES:
       'Ver las canciones que quieren todos los usuarios (la lista de deseos del servidor), por ejemplo para conseguirlas.',
     EDIT_METADATA:
@@ -1784,7 +1784,7 @@ export const es: Dictionary = {
     output: {
       title: 'Salida',
       description:
-        'Aparece en «reproducir en» de los reproductores y, con una cuenta de Ultimate Cloud vinculada, como dispositivo de Ultimate Connect.',
+        'Aparece en «reproducir en» de los reproductores y, con una cuenta de Ultimate Cloud vinculada, como dispositivo de Ultimate Wave.',
       on: 'Activado',
       off: 'Desactivado',
       playsOn: 'Suena por',
@@ -1793,7 +1793,7 @@ export const es: Dictionary = {
         'Puede estar desconectado u ocupado por otro programa. Arcanist lo vuelve a intentar solo.',
       noDevices:
         'El servidor no ve ningún dispositivo de audio. En Docker o en un NAS hay que darle acceso a la tarjeta de sonido (por ejemplo, --device /dev/snd).',
-      connect: 'Dispositivo de Ultimate Connect en {count} cuenta(s).',
+      connect: 'Dispositivo de Ultimate Wave en {count} cuenta(s).',
     },
     unavailable: {
       title: 'El servidor no puede reproducir audio',
@@ -1809,7 +1809,7 @@ export const es: Dictionary = {
       deviceHelp:
         'Con el predeterminado, la música sigue al dispositivo que elija el sistema. Si el elegido desaparece, se usa el predeterminado.',
       name: 'Nombre',
-      nameHelp: 'Con este nombre aparece en «reproducir en» y en Ultimate Connect.',
+      nameHelp: 'Con este nombre aparece en «reproducir en» y en Ultimate Wave.',
       test: 'Probar',
     },
     playing: {
@@ -2206,7 +2206,7 @@ export const es: Dictionary = {
       dlna: 'Servidor DLNA/UPnP para televisores, altavoces y apps de la red local, y «reproducir en».',
       mstream: 'La API de mStream, para las apps de mStream.',
       'server-audio':
-        'Reproduce por un dispositivo de audio conectado al servidor, desde «reproducir en» y Ultimate Connect.',
+        'Reproduce por un dispositivo de audio conectado al servidor, desde «reproducir en» y Ultimate Wave.',
       subsonic:
         'La API de Subsonic y OpenSubsonic, para apps como Symfonium, DSub, Feishin o Amperfy.',
       'ultimate-cloud':

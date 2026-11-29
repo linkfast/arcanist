@@ -50,7 +50,7 @@ const Server = 'server';
 
 /**
  * Server audio: the server plays on an audio device attached to it (speakers, a USB DAC, HDMI). Administrators choose
- * the device and its name; it is a device of "play to" and of Ultimate Connect, which this page also controls.
+ * the device and its name; it is a device of "play to" and of Ultimate Wave, which this page also controls.
  */
 @Component({
   selector: 'app-server-audio-page',

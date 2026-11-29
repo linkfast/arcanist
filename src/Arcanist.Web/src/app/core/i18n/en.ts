@@ -339,7 +339,7 @@ export const en: Dictionary = {
       desktop: {
         tagline: 'The official desktop app',
         features:
-          'AI DJ: your favorite AI agent spins for you, mixing by tempo and key · Ultimate Connect: control the music of any device from another, also what plays on this server · Your library, playlists and StarTracks, offline when you need them · Visualizations and gapless playback',
+          'AI DJ: your favorite AI agent spins for you, mixing by tempo and key · Ultimate Wave: control the music of any device from another, also what plays on this server · Your library, playlists and StarTracks, offline when you need them · Visualizations and gapless playback',
         free: 'It connects to this server with your Arcanist user.',
       },
       cloud: {
@@ -455,7 +455,7 @@ export const en: Dictionary = {
         },
         'server-audio': {
           name: 'Server audio',
-          help: 'The speakers attached to this machine play from “play on” and, with Ultimate Connect, from any Ultimate app.',
+          help: 'The speakers attached to this machine play from “play on” and, with Ultimate Wave, from any Ultimate app.',
         },
       },
       ultimate: {
@@ -1273,7 +1273,7 @@ export const en: Dictionary = {
     UPLOAD:
       'Add music to the libraries they can access, from apps (for example, migrating Ultimate Desktop’s library).',
     PLAY_ON_SERVER:
-      'Play on the server’s audio device (Server audio) from players and Ultimate Connect.',
+      'Play on the server’s audio device (Server audio) from players and Ultimate Wave.',
     VIEW_ALL_WISHES:
       'See the songs every user wants (the server’s wish list), for example to get them.',
     EDIT_METADATA:
@@ -1766,7 +1766,7 @@ export const en: Dictionary = {
     output: {
       title: 'Output',
       description:
-        'It shows up in the players’ “play to” and, with a linked Ultimate Cloud account, as an Ultimate Connect device.',
+        'It shows up in the players’ “play to” and, with a linked Ultimate Cloud account, as an Ultimate Wave device.',
       on: 'On',
       off: 'Off',
       playsOn: 'Plays on',
@@ -1775,7 +1775,7 @@ export const en: Dictionary = {
         'It may be unplugged or taken by another program. Arcanist tries again by itself.',
       noDevices:
         'The server sees no audio device. In Docker or on a NAS it needs access to the sound card (for example, --device /dev/snd).',
-      connect: 'Ultimate Connect device in {count} account(s).',
+      connect: 'Ultimate Wave device in {count} account(s).',
     },
     unavailable: {
       title: 'The server cannot play audio',
@@ -1791,7 +1791,7 @@ export const en: Dictionary = {
       deviceHelp:
         'With the default, the music follows the device the system chooses. If the chosen one goes away, the default is used.',
       name: 'Name',
-      nameHelp: 'The name it shows in “play to” and Ultimate Connect.',
+      nameHelp: 'The name it shows in “play to” and Ultimate Wave.',
       test: 'Test',
     },
     playing: {
@@ -2184,7 +2184,7 @@ export const en: Dictionary = {
       dlna: 'DLNA/UPnP server for TVs, speakers and apps on the local network, and “play on”.',
       mstream: 'The mStream API, for the mStream apps.',
       'server-audio':
-        'Plays through an audio device attached to the server, from “play to” and Ultimate Connect.',
+        'Plays through an audio device attached to the server, from “play to” and Ultimate Wave.',
       subsonic:
         'The Subsonic and OpenSubsonic API, for apps such as Symfonium, DSub, Feishin or Amperfy.',
       'ultimate-cloud':

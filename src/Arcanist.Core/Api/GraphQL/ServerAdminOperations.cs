@@ -62,6 +62,11 @@ public sealed partial class Mutation
     public static Task<ServerConfiguration> ReconfigureServer(ReconfigureServerInput input, [FromServices] ServerAdminService admin, CancellationToken cancellationToken) =>
         admin.ReconfigureAsync(input, cancellationToken);
 
+    [Name("setPanelMode")]
+    [Description("Chooses how much the admin panel shows: EASY (guided steps; advanced pages and options hidden until asked for) or ADVANCED (everything). It never changes what anyone may do. Requires MANAGE_SETTINGS.")]
+    public static Task<PanelMode> SetPanelMode(PanelMode mode, [FromServices] PanelModeService service, CancellationToken cancellationToken) =>
+        service.SetAsync(mode, cancellationToken);
+
     [Name("setOpenSourceMode")]
     [Description("Turns the 100% open source mode on or off: while on, closed source extensions, players and tools are neither installed nor run (closed_source_disabled). Administrators only, with a recent authentication.")]
     public static Task<OpenSourceMode> SetOpenSourceMode(SetOpenSourceModeInput input, [FromServices] OpenSourceService service, CancellationToken cancellationToken) =>

@@ -88,6 +88,7 @@ public sealed record SetupDlnaImport(string? Location, IReadOnlyList<DlnaFolderI
 /// <param name="AcceptedTerms">The version of the terms and the disclaimer the administrator accepted
 /// (<c>legalTerms</c>); setup does not complete without the current one (<c>terms_not_accepted</c>).</param>
 /// <param name="RequireSecondFactor">Everyone signs in with a second factor: the administrator pairs theirs at the first sign-in. Off when null.</param>
+/// <param name="PanelMode">How much the admin panel shows; everything when null (the wizard proposes EASY).</param>
 public sealed record SetupRequest(
     SetupDatabase? Database,
     SetupAdmin? Admin,
@@ -103,7 +104,8 @@ public sealed record SetupRequest(
     SetupArcanistImport? Arcanist = null,
     SetupDlnaImport? Dlna = null,
     string? AcceptedTerms = null,
-    bool? RequireSecondFactor = null);
+    bool? RequireSecondFactor = null,
+    Application.Server.PanelMode? PanelMode = null);
 
 /// <summary>What the wizard shows about ffmpeg: the one at the given path, or the one found automatically.</summary>
 public sealed record SetupFfmpegCheck(bool Available, string? Path, string? Version, FfmpegSource? Source);
@@ -134,6 +136,7 @@ public sealed class SetupService(
     ScanCoordinator scans,
     FfmpegLocator ffmpeg,
     Application.Listening.RatingSettings ratings,
+    Application.Server.PanelModeSettings panelMode,
     IServiceProvider services,
     MstreamImportSignal mstreamSignal,
     TimeProvider time,
@@ -411,6 +414,8 @@ public sealed class SetupService(
             await ffmpeg.RefreshAsync(CancellationToken.None);
             ratings.Reset();
             await ratings.GetAsync(CancellationToken.None);
+            panelMode.Reset();
+            await panelMode.GetAsync(CancellationToken.None);
 
             // The wizard's last step shows this first scan in progress.
             foreach (var library in created)
@@ -505,6 +510,8 @@ public sealed class SetupService(
 
         if (request.RequireSecondFactor == true)
             db.Settings.Add(new Setting { Key = SettingKeys.SecondFactor, Value = JsonSerializer.Serialize(new Auth.SecondFactor.SecondFactorConfig(true), JsonSerializerOptions.Web) });
+
+        db.Settings.Add(new Setting { Key = SettingKeys.PanelMode, Value = JsonSerializer.Serialize(request.PanelMode ?? Application.Server.PanelModeSettings.Default, JsonSerializerOptions.Web) });
 
         db.Settings.Add(new Setting { Key = SettingKeys.RatingMode, Value = JsonSerializer.Serialize(request.RatingMode ?? Application.Listening.RatingSettings.Default, JsonSerializerOptions.Web) });
 

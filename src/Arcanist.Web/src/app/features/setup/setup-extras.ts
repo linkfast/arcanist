@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ApiError } from '../../core/api/rest';
 import { Gql } from '../../core/graphql/gql.service';
+import { UserKind, permissionsOf } from '../../shared/user-kinds';
 import type { P2PRelayMode, Permission } from '../../graphql/generated/graphql';
 import {
   CreateUserMutation,
@@ -20,6 +21,8 @@ export interface DraftUser {
   download: boolean;
   /** Names of the libraries not visible to everyone that the user may see. */
   libraries: string[];
+  /** What they are, chosen in the easy wizard: it says their permissions instead of `admin` and `download`. */
+  kind?: UserKind;
 }
 
 /** The built-in extensions the wizard offers (Ultimate Cloud follows the privacy step). */
@@ -89,6 +92,23 @@ export class SetupExtrasDraft {
     this.users.update((users) => users.filter((_, i) => i !== index));
   }
 
+  /** The users as the chosen wizard describes them: by what they are (easy) or by their switches (advanced). */
+  describeUsers(easy: boolean): void {
+    this.users.update((users) =>
+      users.map((user) => {
+        if (easy)
+          return {
+            ...user,
+            kind: user.kind ?? (user.admin ? 'ADMIN' : user.download ? 'ADULT' : 'LISTENER'),
+          };
+        const { kind, ...rest } = user;
+        return kind
+          ? { ...rest, admin: kind === 'ADMIN', download: kind === 'ADULT' }
+          : { ...rest };
+      }),
+    );
+  }
+
   p2pKey(): string {
     return JSON.stringify([
       this.p2pEnabled,
@@ -137,7 +157,12 @@ export async function applySetupExtras(
   };
 
   for (const user of draft.users()) {
-    const permissions: Permission[] = user.download ? ['DOWNLOAD'] : [];
+    const permissions: Permission[] =
+      user.kind === 'ADULT' || user.kind === 'CHILD' || user.kind === 'LISTENER'
+        ? permissionsOf(user.kind)
+        : user.download
+          ? ['DOWNLOAD']
+          : [];
     await attempt(user.userName.trim(), () =>
       gql.mutate(CreateUserMutation, {
         input: {

@@ -5,7 +5,10 @@
   </div>
   @if (canManage()) {
     <div class="flex flex-wrap gap-2">
-      @if (auth.isAdmin() && cloudOn() && s3Availability(); as s3) {
+      @if (panel.simple()) {
+        <a hlmBtn variant="outline" routerLink="/import">{{ 'easy.library.import' | t }}</a>
+      }
+      @if (!panel.simple() && auth.isAdmin() && cloudOn() && s3Availability(); as s3) {
         <button
           hlmBtn
           variant="outline"
@@ -183,7 +186,7 @@
                       }}</span>
                     }
                     <span class="flex shrink-0 items-center">
-                      @if (auth.isAdmin() && source.kind === 'LOCAL') {
+                      @if (!panel.simple() && auth.isAdmin() && source.kind === 'LOCAL') {
                         <button
                           hlmBtn
                           variant="ghost"
@@ -253,7 +256,7 @@
             </ul>
           }
 
-          @if (cloudOn() && canSync(library)) {
+          @if (!panel.simple() && cloudOn() && canSync(library)) {
             <app-cloud-sync
               [libraryId]="library.id"
               [sources]="library.sources ?? []"
@@ -355,19 +358,21 @@
                   <ng-icon name="lucideRefreshCw" />
                   {{ 'scan.start' | t }}
                 </button>
-                <button
-                  hlmBtn
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="scan(library, true)"
-                >
-                  {{ 'scan.full' | t }}
-                </button>
+                @if (!panel.simple()) {
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="scan(library, true)"
+                  >
+                    {{ 'scan.full' | t }}
+                  </button>
+                }
               }
             }
-            @if (canManage() && !isShared(library)) {
+            @if (!panel.simple() && canManage() && !isShared(library)) {
               <button
                 hlmBtn
                 variant="ghost"
@@ -402,6 +407,21 @@
     }
   </div>
 }
+
+<app-advanced-toggle class="mt-4" />
+
+<!-- Create / edit, guided -->
+<hlm-dialog [state]="wizard() ? 'open' : 'closed'" (closed)="wizard() && closeWizard()">
+  <hlm-dialog-content *brnDialogContent="let ctx" class="sm:max-w-xl">
+    @if (wizard(); as open) {
+      <app-library-wizard
+        [library]="open.library"
+        (saved)="closeWizard()"
+        (cancelled)="closeWizard()"
+      />
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
 
 <!-- Create / edit -->
 <hlm-dialog [state]="form() ? 'open' : 'closed'" (closed)="form.set(null)">

@@ -12,6 +12,7 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { ApiError } from '../../core/api/rest';
 import { Gql } from '../../core/graphql/gql.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
+import { Panel } from '../../core/server/panel-mode';
 import {
   FactoryResetMutation,
   ResetSettingsMutation,
@@ -58,42 +59,46 @@ type Reset = 'settings' | 'userData' | 'factory';
       </div>
     </section>
 
-    <section hlmCard class="border-destructive/40">
-      <div hlmCardHeader>
-        <h2 hlmCardTitle class="text-destructive">{{ 'settings.maintenance.danger' | t }}</h2>
-        <p hlmCardDescription>{{ 'settings.maintenance.dangerHelp' | t }}</p>
-      </div>
-      <div hlmCardContent class="grid gap-4">
-        @for (reset of resets; track reset) {
-          <div
-            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 p-3"
-          >
-            <span class="grid gap-0.5 text-sm">
-              <span class="font-medium">{{ 'settings.maintenance.' + reset + '.title' | t }}</span>
-              <span class="text-xs text-muted-foreground">{{
-                'settings.maintenance.' + reset + '.help' | t
-              }}</span>
-            </span>
-            <button
-              hlmBtn
-              variant="destructive"
-              size="sm"
-              type="button"
-              [disabled]="busy()"
-              (click)="open(reset)"
+    @if (!panel.simple()) {
+      <section hlmCard class="border-destructive/40">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle class="text-destructive">{{ 'settings.maintenance.danger' | t }}</h2>
+          <p hlmCardDescription>{{ 'settings.maintenance.dangerHelp' | t }}</p>
+        </div>
+        <div hlmCardContent class="grid gap-4">
+          @for (reset of resets; track reset) {
+            <div
+              class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 p-3"
             >
-              {{ 'settings.maintenance.' + reset + '.button' | t }}
-            </button>
-          </div>
-        }
+              <span class="grid gap-0.5 text-sm">
+                <span class="font-medium">{{
+                  'settings.maintenance.' + reset + '.title' | t
+                }}</span>
+                <span class="text-xs text-muted-foreground">{{
+                  'settings.maintenance.' + reset + '.help' | t
+                }}</span>
+              </span>
+              <button
+                hlmBtn
+                variant="destructive"
+                size="sm"
+                type="button"
+                [disabled]="busy()"
+                (click)="open(reset)"
+              >
+                {{ 'settings.maintenance.' + reset + '.button' | t }}
+              </button>
+            </div>
+          }
 
-        @if (restarting()) {
-          <p class="flex items-center gap-2 text-sm text-muted-foreground">
-            <hlm-spinner class="size-4" /> {{ 'settings.maintenance.restarting' | t }}
-          </p>
-        }
-      </div>
-    </section>
+          @if (restarting()) {
+            <p class="flex items-center gap-2 text-sm text-muted-foreground">
+              <hlm-spinner class="size-4" /> {{ 'settings.maintenance.restarting' | t }}
+            </p>
+          }
+        </div>
+      </section>
+    }
 
     <hlm-alert-dialog [state]="confirming() ? 'open' : 'closed'" (closed)="confirming.set(null)">
       <hlm-alert-dialog-content *brnAlertDialogContent="let ctx">
@@ -145,6 +150,7 @@ export class MaintenanceCard {
   private readonly gql = inject(Gql);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
+  protected readonly panel = inject(Panel);
 
   protected readonly resets: Reset[] = ['settings', 'userData', 'factory'];
   protected readonly confirming = signal<Reset | null>(null);

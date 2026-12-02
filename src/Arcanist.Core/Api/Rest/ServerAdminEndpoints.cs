@@ -2,6 +2,8 @@ using Arcanist.Core.Application.Server;
 
 namespace Arcanist.Core.Api.Rest;
 
+public sealed record SetPanelModeInput(PanelMode Mode);
+
 public sealed record SetAnonymousStatisticsInput(bool Enabled);
 
 public static class ServerAdminEndpoints
@@ -86,6 +88,11 @@ public static class ServerAdminEndpoints
             .WithTags("Settings")
             .WithName("OpenSourceMode")
             .WithSummary("The 100% open source mode, the server's edition and the closed source components installed. Administrators only.");
+
+        rest.MapPut("/settings/panel-mode", (SetPanelModeInput input, PanelModeService service, CancellationToken ct) => service.SetAsync(input.Mode, ct))
+            .WithTags("Settings")
+            .WithName("SetPanelMode")
+            .WithSummary("Chooses how much the admin panel shows: EASY (guided steps; advanced pages and options hidden until asked for) or ADVANCED (everything). It never changes what anyone may do. Requires MANAGE_SETTINGS.");
 
         rest.MapPut("/settings/open-source", (SetOpenSourceModeInput input, OpenSourceService service, CancellationToken ct) => service.SetAsync(input.Enabled, ct))
             .WithTags("Settings")

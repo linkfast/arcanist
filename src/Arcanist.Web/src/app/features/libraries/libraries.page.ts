@@ -29,6 +29,9 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ApiError } from '../../core/api/rest';
+import { Panel } from '../../core/server/panel-mode';
+import { AdvancedToggle } from '../../shared/advanced-toggle';
+import { LibraryWizard } from './library-wizard';
 import { AuthService } from '../../core/auth/auth.service';
 import { EnabledExtensions } from '../../core/extensions/enabled-extensions';
 import { Gql } from '../../core/graphql/gql.service';
@@ -124,6 +127,8 @@ function splitInterval(minutes: number | null | undefined): {
     OrganizeDialog,
     CloudSyncPanel,
     S3LibraryForm,
+    LibraryWizard,
+    AdvancedToggle,
     DateTimePipe,
     RelativeTimePipe,
     CountPipe,
@@ -158,6 +163,15 @@ export class LibrariesPage implements OnInit {
   }
 
   protected readonly auth = inject(AuthService);
+  protected readonly panel = inject(Panel);
+  /** The easy mode's guided steps: creating a library (null) or changing one. */
+  protected readonly wizard = signal<{ library: Library | null } | null>(null);
+
+  protected async closeWizard(): Promise<void> {
+    this.wizard.set(null);
+    // It may have made the library even when what came after failed.
+    await this.load();
+  }
   private readonly extensions = inject(EnabledExtensions);
   /** The Ultimate Cloud extension is on: without it, nothing of Ultimate Cloud (S3 included) is offered. */
   protected readonly cloudOn = computed(() => this.extensions.has('ultimate-cloud'));
@@ -356,6 +370,10 @@ export class LibrariesPage implements OnInit {
   }
 
   protected openCreate(): void {
+    if (this.panel.simple()) {
+      this.wizard.set({ library: null });
+      return;
+    }
     this.formError.set(null);
     this.newFolder = '';
     this.form.set({
@@ -371,6 +389,10 @@ export class LibrariesPage implements OnInit {
   }
 
   protected openEdit(library: Library): void {
+    if (this.panel.simple()) {
+      this.wizard.set({ library });
+      return;
+    }
     this.formError.set(null);
     this.form.set({
       id: library.id,

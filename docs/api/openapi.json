@@ -3356,6 +3356,37 @@
         }
       }
     },
+    "/rest/v1/settings/panel-mode": {
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Chooses how much the admin panel shows: EASY (guided steps; advanced pages and options hidden until asked for) or ADVANCED (everything). It never changes what anyone may do. Requires MANAGE_SETTINGS.",
+        "operationId": "SetPanelMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPanelModeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelMode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rest/v1/settings/anonymous-statistics": {
       "get": {
         "tags": [
@@ -25991,6 +26022,13 @@
           }
         }
       },
+      "PanelMode": {
+        "enum": [
+          "EASY",
+          "ADVANCED",
+          null
+        ]
+      },
       "Passkey": {
         "required": [
           "id",
@@ -27377,6 +27415,16 @@
               "null",
               "boolean"
             ]
+          },
+          "panelMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PanelMode"
+              }
+            ]
           }
         }
       },
@@ -28393,6 +28441,9 @@
           "requireSecondFactor": {
             "type": "boolean",
             "default": false
+          },
+          "panelMode": {
+            "$ref": "#/components/schemas/PanelMode"
           }
         }
       },
@@ -28565,6 +28616,9 @@
           "openSourceOnly": {
             "type": "boolean",
             "default": false
+          },
+          "panelMode": {
+            "$ref": "#/components/schemas/PanelMode"
           }
         }
       },
@@ -29031,6 +29085,17 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetPanelModeInput": {
+        "required": [
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/PanelMode"
           }
         }
       },
@@ -29707,6 +29772,16 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "panelMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PanelMode"
+              }
             ]
           }
         }

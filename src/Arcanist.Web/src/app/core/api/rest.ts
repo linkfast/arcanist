@@ -67,6 +67,8 @@ export type RatingMode = 'STARS' | 'STAR';
 export type ExternalServicesMode = 'ALL' | 'ULTIMATE_CLOUD_ONLY' | 'NONE';
 
 export interface SetupRequest {
+  /** How much the panel shows. */
+  panelMode: 'EASY' | 'ADVANCED';
   database: { provider: DatabaseProvider; connectionString: string | null } | null;
   admin: { userName: string; password: string; displayName: string | null };
   libraries: { name: string; folders: string[]; visibleToAll: boolean }[];

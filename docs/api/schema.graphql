@@ -2751,6 +2751,7 @@ type ServerConfiguration {
   ffmpegPath: String
   privacy: Privacy!
   requireSecondFactor: Boolean!
+  panelMode: PanelMode!
 }
 
 enum RatingMode {
@@ -2767,6 +2768,11 @@ enum ExternalServices {
   ALL
   ULTIMATE_CLOUD_ONLY
   NONE
+}
+
+enum PanelMode {
+  EASY
+  ADVANCED
 }
 
 type ServerUpdate {
@@ -3358,6 +3364,7 @@ type ServerInfo {
   trackAnalysis: TrackAnalysisProgress
   edition: ServerEdition!
   openSourceOnly: Boolean!
+  panelMode: PanelMode!
 }
 
 enum ApiFeature {
@@ -3916,6 +3923,8 @@ type Mutation {
   setServerUpdateSettings(input: SetServerUpdateSettingsInput!): ServerUpdate!
   "The setup wizard's answers again: language, ratings, online services, anonymous statistics and ffmpeg. Administrators only, with a recent authentication."
   reconfigureServer(input: ReconfigureServerInput!): ServerConfiguration!
+  "Chooses how much the admin panel shows: EASY (guided steps; advanced pages and options hidden until asked for) or ADVANCED (everything). It never changes what anyone may do. Requires MANAGE_SETTINGS."
+  setPanelMode(mode: PanelMode!): PanelMode!
   "Turns the 100% open source mode on or off: while on, closed source extensions, players and tools are neither installed nor run (closed_source_disabled). Administrators only, with a recent authentication."
   setOpenSourceMode(input: SetOpenSourceModeInput!): OpenSourceMode!
   "Chooses no telemetry (anonymous statistics off; linked accounts start without sending plays) and which outside services may be used: ALL, ULTIMATE_CLOUD_ONLY (no online services) or NONE (Ultimate Cloud's extension off too). What they leave out is turned off. The music server's own services are not affected. Requires MANAGE_SETTINGS."
@@ -4709,6 +4718,7 @@ input ReconfigureServerInput {
   ffmpegPath: String
   privacy: SetPrivacyInput
   requireSecondFactor: Boolean
+  panelMode: PanelMode
 }
 
 input SetPrivacyInput {

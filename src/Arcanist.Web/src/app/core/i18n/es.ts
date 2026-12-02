@@ -343,7 +343,7 @@ export const es: Dictionary = {
       desktop: {
         tagline: 'La app de escritorio oficial',
         features:
-          'AI DJ: tu agente de IA favorito pincha para ti, con transiciones por tempo y tonalidad · Ultimate Connect: controla la música de cualquier dispositivo desde otro, también la que suena en este servidor · Tu biblioteca, tus playlists y tus StarTracks, sin conexión cuando haga falta · Visualizaciones y reproducción sin cortes',
+          'AI DJ: tu agente de IA favorito pincha para ti, con transiciones por tempo y tonalidad · Ultimate Wave: controla la música de cualquier dispositivo desde otro, también la que suena en este servidor · Tu biblioteca, tus playlists y tus StarTracks, sin conexión cuando haga falta · Visualizaciones y reproducción sin cortes',
         free: 'Se conecta a este servidor con tu usuario de Arcanist.',
       },
       cloud: {
@@ -462,7 +462,7 @@ export const es: Dictionary = {
         },
         'server-audio': {
           name: 'Audio del servidor',
-          help: 'Los altavoces conectados a este equipo suenan desde «reproducir en» y, con Ultimate Connect, desde cualquier app Ultimate.',
+          help: 'Los altavoces conectados a este equipo suenan desde «reproducir en» y, con Ultimate Wave, desde cualquier app Ultimate.',
         },
       },
       ultimate: {
@@ -853,7 +853,7 @@ export const es: Dictionary = {
   settings: {
     sections: {
       general: 'General',
-      generalHint: 'Valoraciones y letras con tiempos',
+      generalHint: 'Modo del panel, valoraciones y letras con tiempos',
       privacy: 'Privacidad y servicios',
       privacyHint: 'Qué sale de este servidor y qué servicios en línea usa',
       security: 'Seguridad',
@@ -1286,7 +1286,7 @@ export const es: Dictionary = {
     UPLOAD:
       'Añadir música a las bibliotecas a las que tiene acceso, desde las apps (por ejemplo, al migrar la biblioteca de Ultimate Desktop).',
     PLAY_ON_SERVER:
-      'Reproducir en el dispositivo de audio del servidor (Audio del servidor) desde los reproductores y Ultimate Connect.',
+      'Reproducir en el dispositivo de audio del servidor (Audio del servidor) desde los reproductores y Ultimate Wave.',
     VIEW_ALL_WISHES:
       'Ver las canciones que quieren todos los usuarios (la lista de deseos del servidor), por ejemplo para conseguirlas.',
     EDIT_METADATA:
@@ -1784,7 +1784,7 @@ export const es: Dictionary = {
     output: {
       title: 'Salida',
       description:
-        'Aparece en «reproducir en» de los reproductores y, con una cuenta de Ultimate Cloud vinculada, como dispositivo de Ultimate Connect.',
+        'Aparece en «reproducir en» de los reproductores y, con una cuenta de Ultimate Cloud vinculada, como dispositivo de Ultimate Wave.',
       on: 'Activado',
       off: 'Desactivado',
       playsOn: 'Suena por',
@@ -1793,7 +1793,7 @@ export const es: Dictionary = {
         'Puede estar desconectado u ocupado por otro programa. Arcanist lo vuelve a intentar solo.',
       noDevices:
         'El servidor no ve ningún dispositivo de audio. En Docker o en un NAS hay que darle acceso a la tarjeta de sonido (por ejemplo, --device /dev/snd).',
-      connect: 'Dispositivo de Ultimate Connect en {count} cuenta(s).',
+      connect: 'Dispositivo de Ultimate Wave en {count} cuenta(s).',
     },
     unavailable: {
       title: 'El servidor no puede reproducir audio',
@@ -1809,7 +1809,7 @@ export const es: Dictionary = {
       deviceHelp:
         'Con el predeterminado, la música sigue al dispositivo que elija el sistema. Si el elegido desaparece, se usa el predeterminado.',
       name: 'Nombre',
-      nameHelp: 'Con este nombre aparece en «reproducir en» y en Ultimate Connect.',
+      nameHelp: 'Con este nombre aparece en «reproducir en» y en Ultimate Wave.',
       test: 'Probar',
     },
     playing: {
@@ -2206,7 +2206,7 @@ export const es: Dictionary = {
       dlna: 'Servidor DLNA/UPnP para televisores, altavoces y apps de la red local, y «reproducir en».',
       mstream: 'La API de mStream, para las apps de mStream.',
       'server-audio':
-        'Reproduce por un dispositivo de audio conectado al servidor, desde «reproducir en» y Ultimate Connect.',
+        'Reproduce por un dispositivo de audio conectado al servidor, desde «reproducir en» y Ultimate Wave.',
       subsonic:
         'La API de Subsonic y OpenSubsonic, para apps como Symfonium, DSub, Feishin o Amperfy.',
       'ultimate-cloud':
@@ -4059,6 +4059,307 @@ export const es: Dictionary = {
         'Hasta UHD, nunca por encima del original. Con varias alturas, los reproductores eligen según el ancho de banda.',
       whenPlayed: 'Preparar también cada videoclip que alguien reproduce',
       libraries: 'Preparar siempre los videoclips de estas bibliotecas:',
+    },
+  },
+  easy: {
+    advanced: {
+      show: 'Mostrar opciones avanzadas',
+      hide: 'Ocultar opciones avanzadas',
+      help: 'Se muestran hasta que recargues la página o cierres sesión.',
+    },
+    guided: {
+      willHappen: 'Esto es lo que va a pasar',
+      next: 'Siguiente',
+      back: 'Atrás',
+    },
+    panel: {
+      title: 'Modo del panel',
+      description: 'Cuánto muestra este panel. No cambia lo que cada persona puede hacer.',
+      EASY: {
+        title: 'Fácil',
+        help: 'Lo esencial, con asistentes que explican cada cosa. Lo avanzado queda oculto hasta que lo pidas.',
+      },
+      ADVANCED: {
+        title: 'Avanzado',
+        help: 'Todas las páginas y opciones a la vista, con formularios directos.',
+      },
+    },
+    settings: {
+      secondFactor:
+        'Recomendado si vas a abrir el servidor a internet: además de la contraseña se pide un código del móvil o una passkey.',
+    },
+    kinds: {
+      ADULT: {
+        title: 'Adulto',
+        help: 'Escucha, descarga, añade música, comparte enlaces (si el servidor lo permite) y usa los altavoces del servidor.',
+      },
+      CHILD: {
+        title: 'Niño',
+        help: 'Escucha y pone música en los altavoces del servidor. No descarga, no añade ni comparte.',
+      },
+      LISTENER: { title: 'Solo escuchar', help: 'Escucha sus bibliotecas y nada más.' },
+      CUSTOM: { title: 'A medida', help: 'Elige una a una las cosas que puede hacer.' },
+      ADMIN: {
+        title: 'Administrador',
+        help: 'Puede hacer todo y cambiar el servidor. Solo para quien lo cuida contigo.',
+      },
+    },
+    library: {
+      import: 'Subir música o traerla de otro servidor',
+      finishCreate: 'Crear biblioteca',
+      filesSafe: 'Arcanist lee la música donde está: no mueve ni borra tus archivos.',
+      noManageUsers:
+        'Solo los administradores la verán. Pide a quien gestiona los usuarios que se la dé a quien la necesite.',
+      noPeople:
+        'Todavía no hay más personas. Créalas en Usuarios y elige entonces qué pueden escuchar.',
+      pickPeople: '¿Quién puede escucharla?',
+      adminsAlways: 'Los administradores la escuchan siempre.',
+      steps: {
+        folder: {
+          title: '¿Dónde está tu música?',
+          help: 'Una biblioteca es una carpeta con música en el equipo donde corre Arcanist.',
+        },
+        name: {
+          title: '¿Cómo se llama?',
+          help: 'El nombre que verán quienes la escuchen, por ejemplo «Música de casa».',
+        },
+        who: {
+          title: '¿Quién puede escucharla?',
+          help: 'Puedes cambiarlo cuando quieras.',
+        },
+        updates: {
+          title: '¿Cómo se entera de la música nueva?',
+          help: 'Cuando añadas o cambies archivos, Arcanist tiene que volver a leer la carpeta.',
+        },
+        summary: { title: 'Revisa y guarda', help: 'Nada cambia hasta que confirmes.' },
+      },
+      who: {
+        ALL: {
+          title: 'Todos',
+          help: 'Cualquiera con cuenta en este servidor, también los nuevos.',
+        },
+        SOME: { title: 'Solo algunas personas', help: 'Las que elijas. Los demás no la ven.' },
+      },
+      updates: {
+        AUTO: {
+          title: 'Al momento',
+          help: 'Vigila la carpeta y además la revisa una vez al día. Es lo habitual.',
+        },
+        DAILY: {
+          title: 'Una vez al día',
+          help: 'Gasta menos recursos. Va bien con carpetas de red o muy grandes.',
+        },
+        MANUAL: { title: 'Solo cuando yo lo pida', help: 'Con el botón «Escanear».' },
+        KEEP: { title: 'Como está ahora', help: 'Conserva la programación que ya tiene.' },
+      },
+      summary: {
+        creates: 'Se crea la biblioteca «{name}» con la música de {folder}.',
+        keeps: 'La biblioteca se llamará «{name}».',
+        all: 'La escuchan todos.',
+        some: 'La escuchan {names} y los administradores.',
+        admins: 'Por ahora solo la escuchan los administradores.',
+        AUTO: 'La música nueva aparece sola.',
+        DAILY: 'Se revisa una vez al día.',
+        MANUAL: 'Solo se revisa cuando lo pidas.',
+        KEEP: 'Se revisa como hasta ahora.',
+        scan: 'Empieza a leer la música enseguida; los archivos no se tocan.',
+      },
+    },
+    user: {
+      name: 'Nombre',
+      userNameHelp: 'Con esto inicia sesión. Al menos 3 letras o números, sin espacios.',
+      suggest: 'Sugerir',
+      passwordHelp: 'Al menos 8 caracteres. Podrá cambiarla en Mi cuenta.',
+      custom: 'Puede',
+      noFilter:
+        'Arcanist no filtra canciones por su contenido: quien tiene una biblioteca oye todo lo que hay en ella. Para un niño, dale solo las que sean apropiadas.',
+      finishCreate: 'Crear usuario',
+      steps: {
+        who: {
+          title: '¿Quién es?',
+          help: 'Cada persona tiene su cuenta, con sus listas y favoritas.',
+        },
+        kind: {
+          title: '¿Qué puede hacer?',
+          help: 'Elige lo que más se parezca. Puedes cambiarlo cuando quieras.',
+        },
+        libraries: { title: '¿Qué puede escuchar?', help: 'Marca sus bibliotecas.' },
+        summary: { title: 'Revisa y guarda', help: 'Nada cambia hasta que confirmes.' },
+      },
+      summary: {
+        creates: 'Se crea la cuenta de {name} (usuario «{userName}»).',
+        keeps: 'Se actualiza la cuenta de {name}.',
+        kind: '{name} será: {kind}.',
+        listenOnly: 'Solo puede escuchar.',
+        permissions: 'Además de escuchar, puede: {permissions}.',
+        libraries: 'Escucha: {names}.',
+        noLibraries: 'Todavía no puede escuchar ninguna biblioteca.',
+        approves: 'Su solicitud queda aprobada: ya podrá iniciar sesión.',
+      },
+      done: {
+        title: '{name} ya puede entrar',
+        help: 'Pásale estos datos. La contraseña no se volverá a mostrar.',
+        localhost:
+          'Has abierto el panel desde el propio servidor: desde otros equipos hay que usar su dirección de red.',
+        copy: 'Copiar los datos',
+        text: 'Dirección: {address}\nUsuario: {userName}\nContraseña: {password}',
+      },
+    },
+    dlna: {
+      on: 'Tu música se ve en la red de casa',
+      off: 'Tu música no se muestra a televisores ni altavoces',
+      onHelp: 'Busca «{name}» en tu televisor o altavoz. Se muestran: {libraries}.',
+      offHelp:
+        'Con DLNA, muchos televisores, altavoces y reproductores de tu red pueden poner tu música sin instalar nada.',
+      start: 'Mostrar mi música, paso a paso',
+      change: 'Cambiar qué se muestra',
+      stop: 'Dejar de mostrarla',
+      finish: 'Mostrar mi música',
+      about: {
+        devices: 'Televisores, altavoces, consolas y reproductores como VLC la encuentran solos.',
+        home: 'Solo funciona dentro de tu red de casa, nunca desde internet.',
+        noPassword:
+          'DLNA no pide contraseña: cualquiera conectado a tu red podrá escuchar las bibliotecas que elijas.',
+      },
+      steps: {
+        about: { title: 'Música en tu televisor y altavoces', help: 'Antes de empezar.' },
+        libraries: { title: '¿Qué quieres mostrar?', help: 'Solo se ve lo que marques.' },
+        name: {
+          title: '¿Con qué nombre aparece?',
+          help: 'El que verás en el televisor. Si lo dejas vacío se usa el propuesto.',
+        },
+        summary: { title: 'Revisa y activa', help: 'Nada cambia hasta que confirmes.' },
+      },
+      summary: {
+        name: 'Aparecerá en tu red como «{name}».',
+        libraries: 'Se podrá escuchar: {names}.',
+        open: 'Sin contraseña, y solo dentro de tu red.',
+      },
+    },
+    wave: {
+      start: 'Configurar los altavoces, paso a paso',
+      finish: 'Guardar',
+      noDevices: 'Arcanist no encuentra altavoces en el equipo donde corre.',
+      defaultHelp: 'El que el sistema use en cada momento.',
+      deviceHelp: 'Salida de audio de {channels} canales.',
+      testHelp: 'Suena un tono corto por los altavoces elegidos.',
+      noAccount:
+        'Para controlarlos desde Ultimate Wave en tu móvil u otro equipo, vincula tu cuenta de Ultimate Cloud.',
+      linkAccount: 'Guardar y vincular mi cuenta',
+      about: {
+        speakers:
+          'Los altavoces conectados al equipo donde corre Arcanist pasan a ser un reproductor más: eliges la música en el panel o en una app y suena allí.',
+        wave: 'Con una cuenta de Ultimate Cloud aparecen en Ultimate Wave, el control remoto entre tus dispositivos.',
+        turnsOn: 'Al seguir se activa la extensión «Audio del servidor».',
+      },
+      steps: {
+        about: { title: 'Música en los altavoces del servidor', help: 'Qué vas a conseguir.' },
+        device: { title: '¿Por dónde suena?', help: 'Elige los altavoces o la salida.' },
+        name: {
+          title: '¿Cómo se llama?',
+          help: 'El nombre con el que lo elegirás, por ejemplo «Salón».',
+        },
+        summary: {
+          title: 'Revisa y guarda',
+          help: 'Puedes volver a este asistente cuando quieras.',
+        },
+      },
+      summary: { device: 'Sonará por: {device}.', name: 'Aparecerá como «{name}».' },
+    },
+    extension: {
+      turnOn: 'Activar',
+      turnOff: 'Desactivar',
+      noDescription: 'Esta extensión no trae descripción.',
+      steps: {
+        about: { title: '{name}', help: 'Para qué sirve y qué necesita.' },
+        confirm: { title: 'Activar {name}', help: 'Nada cambia hasta que confirmes.' },
+        off: { title: 'Desactivar {name}', help: 'Nada cambia hasta que confirmes.' },
+      },
+      summary: {
+        on: '{name} queda activada.',
+        off: 'Lo que ofrece deja de funcionar ahora mismo, también para las apps que la usan. Tu música y tus datos no se borran.',
+        restart: 'Puede que haya que reiniciar el servidor; el panel te lo ofrecerá.',
+        setup: 'Después se abre un asistente para configurarla.',
+      },
+      about: {
+        ai: {
+          does: 'Analiza cada canción (tempo, tonalidad, partes y voz) para que el DJ con IA de Ultimate y otros programas de DJ mezclen bien.',
+          needs: 'Usa el procesador en segundo plano, sobre todo la primera vez.',
+        },
+        dlna: {
+          does: 'Muestra tu música a televisores, altavoces y reproductores de tu red de casa.',
+          needs: 'No pide contraseña a esos aparatos: tú eliges qué bibliotecas se muestran.',
+        },
+        mstream: {
+          does: 'Permite usar las apps de mStream con este servidor.',
+          needs: 'Cada persona entra con una contraseña de aplicación que crea en Mi cuenta.',
+        },
+        'server-audio': {
+          does: 'La música suena en los altavoces conectados al equipo del servidor, y se controla desde el panel, las apps y Ultimate Wave.',
+          needs: 'Altavoces o una tarjeta de sonido en ese equipo.',
+        },
+        subsonic: {
+          does: 'Permite usar apps compatibles con Subsonic, como Symfonium, Feishin o Amperfy.',
+          needs: 'Cada persona entra con una contraseña de aplicación que crea en Mi cuenta.',
+        },
+        'ultimate-cloud': {
+          does: 'Conecta con Ultimate Cloud: escuchar aquí lo que tienes en tu cuenta y, con el plan Cloud, más funciones.',
+          needs: 'Una cuenta de Ultimate Cloud, que vinculas cuando quieras.',
+        },
+      },
+    },
+    setup: {
+      mode: {
+        title: '¿Cómo quieres configurarlo?',
+        EASY: 'Pocas preguntas y lo demás listo para usar. Recomendado.',
+        ADVANCED: 'Todas las opciones: base de datos, privacidad en detalle, red P2P, extensiones…',
+      },
+      steps: {
+        welcome: {
+          title: 'Bienvenido a Arcanist',
+          description: 'Tu propio servicio de música, en tu equipo. Son unos pocos pasos.',
+        },
+        libraries: {
+          title: 'Tu música',
+          description: 'Di dónde está. Puedes saltarte este paso y añadirla después.',
+        },
+        users: {
+          title: '¿Quién más va a escuchar?',
+          description: 'Una cuenta para cada persona. Puedes saltarte este paso.',
+        },
+        review: { title: 'Todo listo', description: 'Revisa y termina.' },
+      },
+      fromOther: '¿Vienes de otro servidor? (opcional)',
+      folders: 'Tus carpetas de música',
+      kind: '¿Qué es?',
+      addPerson: 'Añadir a alguien',
+      another: 'Añadir a otra persona',
+      familyLater: 'También puedes crear usuarios o invitarlos después, desde Usuarios.',
+      review: {
+        music: 'Música',
+        people: 'Quién escucha',
+        onlyYou: 'Solo tú, por ahora',
+        privacy: 'Privacidad',
+        statisticsOn:
+          'Se envían estadísticas anónimas de lo que se escucha a los rankings de Ultimate.',
+        statisticsOff: 'No se envían estadísticas.',
+        onlineOn:
+          'Para completar tu música se consulta a: {services} (nunca se envían archivos, rutas ni usuarios).',
+        onlineOff: 'No se consulta a servicios en línea.',
+        ready: 'Lo que dejamos listo por ti',
+        ffmpeg: 'Descargar el complemento de audio (ffmpeg)',
+        ffmpegHelp:
+          'Sirve para convertir formatos que algunos aparatos no entienden. Se descarga al terminar, en segundo plano, desde las compilaciones de BtbN en GitHub.',
+        ffmpegFound: 'El complemento de audio (ffmpeg) ya está instalado.',
+        ffmpegNone:
+          'Este equipo no tiene ffmpeg y no se puede descargar solo: sin él no se convierten formatos.',
+        database: 'Base de datos incluida (SQLite): no hay nada que instalar.',
+        ratings: 'Marcas tus canciones favoritas con una estrella (StarTrack).',
+        p2p: 'El acceso desde fuera de casa por la red P2P queda apagado.',
+        secondFactor:
+          'El segundo factor (código del móvil o passkey) queda apagado. Actívalo en Ajustes → Seguridad si vas a abrir el servidor a internet.',
+        later: 'Todo se puede cambiar después en el panel.',
+      },
     },
   },
 };

@@ -415,6 +415,7 @@ export const FfmpegStatusFields = graphql(`
 
 export const ServerConfigurationFields = graphql(`
   fragment ServerConfigurationFields on ServerConfiguration {
+    panelMode
     requireSecondFactor
     defaultLanguage
     ratingMode
@@ -947,6 +948,12 @@ export const RatingModeQuery = graphql(`
     serverInfo {
       ratingMode
     }
+  }
+`);
+
+export const SetPanelModeMutation = graphql(`
+  mutation SetPanelMode($mode: PanelMode!) {
+    setPanelMode(mode: $mode)
   }
 `);
 

@@ -9,6 +9,7 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { ApiError } from '../../core/api/rest';
 import { Gql } from '../../core/graphql/gql.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
+import { Panel } from '../../core/server/panel-mode';
 import type { SharingFieldsFragment as Sharing } from '../../graphql/generated/graphql';
 import { SetSharingSettingsMutation, SharingQuery } from '../../graphql/operations';
 
@@ -68,7 +69,7 @@ import { SetSharingSettingsMutation, SharingQuery } from '../../graphql/operatio
               <span class="text-muted-foreground">{{ 'sharing.card.jamGuestsHelp' | t }}</span>
             </span>
           </label>
-          @if (s.jamGuests) {
+          @if (s.jamGuests && !panel.simple()) {
             <div class="grid gap-3 sm:grid-cols-2">
               <label class="grid gap-1">
                 <span>{{ 'sharing.card.guestAddLimit' | t }}</span>
@@ -96,20 +97,22 @@ import { SetSharingSettingsMutation, SharingQuery } from '../../graphql/operatio
               </label>
             </div>
           }
-          <label class="flex items-start gap-3">
-            <hlm-switch
-              class="mt-0.5"
-              [checked]="s.jamDeletePlaylist"
-              [disabled]="busy()"
-              (checkedChange)="save({ jamDeletePlaylist: $event })"
-            />
-            <span class="grid gap-0.5">
-              <span class="font-medium">{{ 'sharing.card.jamDeletePlaylist' | t }}</span>
-              <span class="text-muted-foreground">{{
-                'sharing.card.jamDeletePlaylistHelp' | t
-              }}</span>
-            </span>
-          </label>
+          @if (!panel.simple()) {
+            <label class="flex items-start gap-3">
+              <hlm-switch
+                class="mt-0.5"
+                [checked]="s.jamDeletePlaylist"
+                [disabled]="busy()"
+                (checkedChange)="save({ jamDeletePlaylist: $event })"
+              />
+              <span class="grid gap-0.5">
+                <span class="font-medium">{{ 'sharing.card.jamDeletePlaylist' | t }}</span>
+                <span class="text-muted-foreground">{{
+                  'sharing.card.jamDeletePlaylistHelp' | t
+                }}</span>
+              </span>
+            </label>
+          }
           <label class="flex items-start gap-3" data-tour="settings-invitation-signup">
             <hlm-switch
               class="mt-0.5"
@@ -182,6 +185,7 @@ import { SetSharingSettingsMutation, SharingQuery } from '../../graphql/operatio
 })
 export class SharingCard implements OnInit {
   protected readonly i18n = inject(I18n);
+  protected readonly panel = inject(Panel);
   private readonly gql = inject(Gql);
 
   protected readonly status = signal<Sharing | null>(null);

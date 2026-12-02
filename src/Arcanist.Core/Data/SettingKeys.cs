@@ -33,6 +33,9 @@ public static class SettingKeys
     /// <summary>How users rate tracks (<c>RatingMode</c>): five stars, or a single star. Default five stars.</summary>
     public const string RatingMode = "ratings.mode";
 
+    /// <summary>How much the admin panel shows (<c>PanelMode</c>); everything when absent.</summary>
+    public const string PanelMode = "ui.panelMode";
+
     /// <summary>Highest library number ever given, so numbers of deleted libraries are not reused.</summary>
     public const string LastLibraryNumber = "libraries.lastNumber";
 

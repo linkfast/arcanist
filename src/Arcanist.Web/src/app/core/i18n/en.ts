@@ -339,7 +339,7 @@ export const en: Dictionary = {
       desktop: {
         tagline: 'The official desktop app',
         features:
-          'AI DJ: your favorite AI agent spins for you, mixing by tempo and key · Ultimate Connect: control the music of any device from another, also what plays on this server · Your library, playlists and StarTracks, offline when you need them · Visualizations and gapless playback',
+          'AI DJ: your favorite AI agent spins for you, mixing by tempo and key · Ultimate Wave: control the music of any device from another, also what plays on this server · Your library, playlists and StarTracks, offline when you need them · Visualizations and gapless playback',
         free: 'It connects to this server with your Arcanist user.',
       },
       cloud: {
@@ -455,7 +455,7 @@ export const en: Dictionary = {
         },
         'server-audio': {
           name: 'Server audio',
-          help: 'The speakers attached to this machine play from “play on” and, with Ultimate Connect, from any Ultimate app.',
+          help: 'The speakers attached to this machine play from “play on” and, with Ultimate Wave, from any Ultimate app.',
         },
       },
       ultimate: {
@@ -840,7 +840,7 @@ export const en: Dictionary = {
   settings: {
     sections: {
       general: 'General',
-      generalHint: 'Ratings and lyrics with timing',
+      generalHint: 'Panel mode, ratings and lyrics with timing',
       privacy: 'Privacy and services',
       privacyHint: 'What leaves this server and which online services it uses',
       security: 'Security',
@@ -1273,7 +1273,7 @@ export const en: Dictionary = {
     UPLOAD:
       'Add music to the libraries they can access, from apps (for example, migrating Ultimate Desktop’s library).',
     PLAY_ON_SERVER:
-      'Play on the server’s audio device (Server audio) from players and Ultimate Connect.',
+      'Play on the server’s audio device (Server audio) from players and Ultimate Wave.',
     VIEW_ALL_WISHES:
       'See the songs every user wants (the server’s wish list), for example to get them.',
     EDIT_METADATA:
@@ -1766,7 +1766,7 @@ export const en: Dictionary = {
     output: {
       title: 'Output',
       description:
-        'It shows up in the players’ “play to” and, with a linked Ultimate Cloud account, as an Ultimate Connect device.',
+        'It shows up in the players’ “play to” and, with a linked Ultimate Cloud account, as an Ultimate Wave device.',
       on: 'On',
       off: 'Off',
       playsOn: 'Plays on',
@@ -1775,7 +1775,7 @@ export const en: Dictionary = {
         'It may be unplugged or taken by another program. Arcanist tries again by itself.',
       noDevices:
         'The server sees no audio device. In Docker or on a NAS it needs access to the sound card (for example, --device /dev/snd).',
-      connect: 'Ultimate Connect device in {count} account(s).',
+      connect: 'Ultimate Wave device in {count} account(s).',
     },
     unavailable: {
       title: 'The server cannot play audio',
@@ -1791,7 +1791,7 @@ export const en: Dictionary = {
       deviceHelp:
         'With the default, the music follows the device the system chooses. If the chosen one goes away, the default is used.',
       name: 'Name',
-      nameHelp: 'The name it shows in “play to” and Ultimate Connect.',
+      nameHelp: 'The name it shows in “play to” and Ultimate Wave.',
       test: 'Test',
     },
     playing: {
@@ -2184,7 +2184,7 @@ export const en: Dictionary = {
       dlna: 'DLNA/UPnP server for TVs, speakers and apps on the local network, and “play on”.',
       mstream: 'The mStream API, for the mStream apps.',
       'server-audio':
-        'Plays through an audio device attached to the server, from “play to” and Ultimate Connect.',
+        'Plays through an audio device attached to the server, from “play to” and Ultimate Wave.',
       subsonic:
         'The Subsonic and OpenSubsonic API, for apps such as Symfonium, DSub, Feishin or Amperfy.',
       'ultimate-cloud':
@@ -4009,6 +4009,296 @@ export const en: Dictionary = {
         'Up to UHD, never above the original. With several heights, players choose by bandwidth.',
       whenPlayed: 'Also prepare every music video someone plays',
       libraries: 'Always prepare the music videos of these libraries:',
+    },
+  },
+  easy: {
+    advanced: {
+      show: 'Show advanced options',
+      hide: 'Hide advanced options',
+      help: 'They stay until you reload the page or sign out.',
+    },
+    guided: {
+      willHappen: 'This is what will happen',
+      next: 'Next',
+      back: 'Back',
+    },
+    panel: {
+      title: 'Panel mode',
+      description: 'How much this panel shows. It does not change what anyone may do.',
+      EASY: {
+        title: 'Easy',
+        help: 'The essentials, with guided steps that explain each thing. Advanced things stay hidden until you ask.',
+      },
+      ADVANCED: {
+        title: 'Advanced',
+        help: 'Every page and option in sight, with direct forms.',
+      },
+    },
+    settings: {
+      secondFactor:
+        'Recommended if you will open the server to the internet: besides the password, a code from the phone or a passkey is asked for.',
+    },
+    kinds: {
+      ADULT: {
+        title: 'Adult',
+        help: "Listens, downloads, adds music, shares links (if the server allows it) and uses the server's speakers.",
+      },
+      CHILD: {
+        title: 'Child',
+        help: "Listens and plays music on the server's speakers. Does not download, add or share.",
+      },
+      LISTENER: { title: 'Listen only', help: 'Listens to their libraries and nothing else.' },
+      CUSTOM: { title: 'Custom', help: 'Choose one by one what they may do.' },
+      ADMIN: {
+        title: 'Administrator',
+        help: 'Can do everything and change the server. Only for whoever looks after it with you.',
+      },
+    },
+    library: {
+      import: 'Upload music or bring it from another server',
+      finishCreate: 'Create library',
+      filesSafe: 'Arcanist reads the music where it is: it does not move or delete your files.',
+      noManageUsers:
+        'Only administrators will see it. Ask whoever manages users to give it to those who need it.',
+      noPeople: 'There is nobody else yet. Add people in Users and choose then what they may hear.',
+      pickPeople: 'Who may listen to it?',
+      adminsAlways: 'Administrators can always listen to it.',
+      steps: {
+        folder: {
+          title: 'Where is your music?',
+          help: 'A library is a folder with music on the computer Arcanist runs on.',
+        },
+        name: {
+          title: 'What is it called?',
+          help: 'The name its listeners will see, for example “Home music”.',
+        },
+        who: { title: 'Who may listen to it?', help: 'You can change it whenever you want.' },
+        updates: {
+          title: 'How does it notice new music?',
+          help: 'When you add or change files, Arcanist has to read the folder again.',
+        },
+        summary: { title: 'Check and save', help: 'Nothing changes until you confirm.' },
+      },
+      who: {
+        ALL: { title: 'Everyone', help: 'Anyone with an account on this server, new ones too.' },
+        SOME: { title: 'Only some people', help: 'Those you choose. The others do not see it.' },
+      },
+      updates: {
+        AUTO: {
+          title: 'Right away',
+          help: 'Watches the folder and also checks it once a day. The usual choice.',
+        },
+        DAILY: {
+          title: 'Once a day',
+          help: 'Uses fewer resources. Good for network or very large folders.',
+        },
+        MANUAL: { title: 'Only when I ask', help: 'With the “Scan” button.' },
+        KEEP: { title: 'As it is now', help: 'Keeps the schedule it has.' },
+      },
+      summary: {
+        creates: 'The library “{name}” is created with the music in {folder}.',
+        keeps: 'The library will be called “{name}”.',
+        all: 'Everyone can listen to it.',
+        some: '{names} and administrators can listen to it.',
+        admins: 'For now only administrators can listen to it.',
+        AUTO: 'New music appears by itself.',
+        DAILY: 'It is checked once a day.',
+        MANUAL: 'It is only checked when you ask.',
+        KEEP: 'It is checked as before.',
+        scan: 'It starts reading the music right away; the files are not touched.',
+      },
+    },
+    user: {
+      name: 'Name',
+      userNameHelp: 'What they sign in with. At least 3 letters or numbers, no spaces.',
+      suggest: 'Suggest',
+      passwordHelp: 'At least 8 characters. They can change it in My account.',
+      custom: 'May',
+      noFilter:
+        'Arcanist does not filter songs by their content: whoever has a library hears all that is in it. For a child, give only those that are suitable.',
+      finishCreate: 'Create user',
+      steps: {
+        who: {
+          title: 'Who is it?',
+          help: 'Each person has an account, with their playlists and favourites.',
+        },
+        kind: {
+          title: 'What may they do?',
+          help: 'Choose what fits best. You can change it whenever you want.',
+        },
+        libraries: { title: 'What may they hear?', help: 'Tick their libraries.' },
+        summary: { title: 'Check and save', help: 'Nothing changes until you confirm.' },
+      },
+      summary: {
+        creates: "{name}'s account is created (user name “{userName}”).",
+        keeps: "{name}'s account is updated.",
+        kind: '{name} will be: {kind}.',
+        listenOnly: 'Can only listen.',
+        permissions: 'Besides listening, can: {permissions}.',
+        libraries: 'Hears: {names}.',
+        noLibraries: 'Cannot hear any library yet.',
+        approves: 'Their request is approved: they can sign in.',
+      },
+      done: {
+        title: '{name} can sign in now',
+        help: 'Give them these details. The password will not be shown again.',
+        localhost:
+          'You opened the panel on the server itself: other devices have to use its network address.',
+        copy: 'Copy the details',
+        text: 'Address: {address}\nUser name: {userName}\nPassword: {password}',
+      },
+    },
+    dlna: {
+      on: 'Your music shows on your home network',
+      off: 'Your music is not shown to TVs or speakers',
+      onHelp: 'Look for “{name}” on your TV or speaker. Shown: {libraries}.',
+      offHelp:
+        'With DLNA, many TVs, speakers and players on your network can play your music without installing anything.',
+      start: 'Show my music, step by step',
+      change: 'Change what is shown',
+      stop: 'Stop showing it',
+      finish: 'Show my music',
+      about: {
+        devices: 'TVs, speakers, consoles and players such as VLC find it by themselves.',
+        home: 'It only works inside your home network, never from the internet.',
+        noPassword:
+          'DLNA asks for no password: anyone on your network will be able to hear the libraries you choose.',
+      },
+      steps: {
+        about: { title: 'Music on your TV and speakers', help: 'Before you start.' },
+        libraries: { title: 'What do you want to show?', help: 'Only what you tick is seen.' },
+        name: {
+          title: 'What name does it show?',
+          help: 'The one you will see on the TV. Left empty, the proposed one is used.',
+        },
+        summary: { title: 'Check and turn on', help: 'Nothing changes until you confirm.' },
+      },
+      summary: {
+        name: 'It will show on your network as “{name}”.',
+        libraries: 'These can be heard: {names}.',
+        open: 'Without a password, and only inside your network.',
+      },
+    },
+    wave: {
+      start: 'Set up the speakers, step by step',
+      finish: 'Save',
+      noDevices: 'Arcanist finds no speakers on the computer it runs on.',
+      defaultHelp: 'Whichever the system is using at the time.',
+      deviceHelp: 'Audio output with {channels} channels.',
+      testHelp: 'A short tone plays on the chosen speakers.',
+      noAccount:
+        'To control them from Ultimate Wave on your phone or another computer, link your Ultimate Cloud account.',
+      linkAccount: 'Save and link my account',
+      about: {
+        speakers:
+          'The speakers connected to the computer Arcanist runs on become one more player: you pick music in the panel or an app and it plays there.',
+        wave: 'With an Ultimate Cloud account they show in Ultimate Wave, the remote control between your devices.',
+        turnsOn: 'Going on turns the “Server audio” extension on.',
+      },
+      steps: {
+        about: { title: "Music on the server's speakers", help: 'What you will get.' },
+        device: { title: 'Where does it play?', help: 'Choose the speakers or output.' },
+        name: {
+          title: 'What is it called?',
+          help: 'The name you will pick it by, e.g. “Living room”.',
+        },
+        summary: { title: 'Check and save', help: 'You can come back to these steps any time.' },
+      },
+      summary: { device: 'It will play on: {device}.', name: 'It will show as “{name}”.' },
+    },
+    extension: {
+      turnOn: 'Turn on',
+      turnOff: 'Turn off',
+      noDescription: 'This extension has no description.',
+      steps: {
+        about: { title: '{name}', help: 'What it is for and what it needs.' },
+        confirm: { title: 'Turn on {name}', help: 'Nothing changes until you confirm.' },
+        off: { title: 'Turn off {name}', help: 'Nothing changes until you confirm.' },
+      },
+      summary: {
+        on: '{name} is turned on.',
+        off: 'What it offers stops working right away, also for the apps that use it. Your music and data are not deleted.',
+        restart: 'The server may need a restart; the panel will offer it.',
+        setup: 'Then an assistant opens to set it up.',
+      },
+      about: {
+        ai: {
+          does: "Analyses each song (tempo, key, sections and voice) so Ultimate's AI DJ and other DJ software mix well.",
+          needs: 'Uses the processor in the background, mostly the first time.',
+        },
+        dlna: {
+          does: 'Shows your music to TVs, speakers and players on your home network.',
+          needs: 'Those devices are asked for no password: you choose which libraries are shown.',
+        },
+        mstream: {
+          does: 'Lets mStream apps work with this server.',
+          needs: 'Each person signs in with an app password made in My account.',
+        },
+        'server-audio': {
+          does: "Music plays on the speakers connected to the server's computer, controlled from the panel, the apps and Ultimate Wave.",
+          needs: 'Speakers or a sound card on that computer.',
+        },
+        subsonic: {
+          does: 'Lets Subsonic compatible apps work, such as Symfonium, Feishin or Amperfy.',
+          needs: 'Each person signs in with an app password made in My account.',
+        },
+        'ultimate-cloud': {
+          does: 'Connects with Ultimate Cloud: hear here what is in your account and, with the Cloud plan, more.',
+          needs: 'An Ultimate Cloud account, which you link whenever you want.',
+        },
+      },
+    },
+    setup: {
+      mode: {
+        title: 'How do you want to set it up?',
+        EASY: 'A few questions and the rest ready to use. Recommended.',
+        ADVANCED: 'Every option: database, privacy in detail, P2P network, extensions…',
+      },
+      steps: {
+        welcome: {
+          title: 'Welcome to Arcanist',
+          description: 'Your own music service, on your computer. Just a few steps.',
+        },
+        libraries: {
+          title: 'Your music',
+          description: 'Say where it is. You can skip this and add it later.',
+        },
+        users: {
+          title: 'Who else will listen?',
+          description: 'An account for each person. You can skip this.',
+        },
+        review: { title: 'All set', description: 'Check and finish.' },
+      },
+      fromOther: 'Coming from another server? (optional)',
+      folders: 'Your music folders',
+      kind: 'What are they?',
+      addPerson: 'Add someone',
+      another: 'Add someone else',
+      familyLater: 'You can also add or invite people later, in Users.',
+      review: {
+        music: 'Music',
+        people: 'Who listens',
+        onlyYou: 'Only you, for now',
+        privacy: 'Privacy',
+        statisticsOn: "Anonymous listening statistics are sent to Ultimate's charts.",
+        statisticsOff: 'No statistics are sent.',
+        onlineOn:
+          'To complete your music these are asked: {services} (files, paths and users are never sent).',
+        onlineOff: 'No online services are asked.',
+        ready: 'What we leave ready for you',
+        ffmpeg: 'Download the audio add-on (ffmpeg)',
+        ffmpegHelp:
+          'It converts formats some devices do not play. Downloaded in the background when you finish, from BtbN builds on GitHub.',
+        ffmpegFound: 'The audio add-on (ffmpeg) is already installed.',
+        ffmpegNone:
+          'This computer has no ffmpeg and it cannot be downloaded by itself: without it formats are not converted.',
+        database: 'Built-in database (SQLite): nothing to install.',
+        ratings: 'You mark your favourite songs with a star (StarTrack).',
+        p2p: 'Access from outside home through the P2P network stays off.',
+        secondFactor:
+          'The second factor (a code from the phone or a passkey) stays off. Turn it on in Settings → Security if you will open the server to the internet.',
+        later: 'Everything can be changed later in the panel.',
+      },
     },
   },
 };

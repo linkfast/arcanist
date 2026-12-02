@@ -1,4 +1,6 @@
 import { Edition } from '../core/server/edition';
+import { AdvancedToggle } from '../shared/advanced-toggle';
+import { Panel } from '../core/server/panel-mode';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -77,6 +79,7 @@ import { UpdateNotice } from './update-notice';
     ThemeSelect,
     UpdateNotice,
     TourOverlay,
+    AdvancedToggle,
   ],
   providers: [
     provideIcons({
@@ -252,6 +255,7 @@ import { UpdateNotice } from './update-notice';
             }
           }
         </nav>
+        <app-advanced-toggle class="pt-1" />
 
         <div class="mt-auto flex flex-col items-stretch gap-2 pt-6">
           <a
@@ -331,6 +335,7 @@ export class Shell {
 
   protected readonly edition = inject(Edition);
   protected readonly tour = inject(TourService);
+  private readonly panel = inject(Panel);
 
   /** Each section's tour, the first time it opens (once the page has drawn). */
   private readonly tourOnNavigation = effect(() => {
@@ -460,10 +465,17 @@ export class Shell {
   }
 
   constructor() {
+    // Signing in again starts with the advanced pages hidden.
+    this.panel.revealed.set(false);
     // Pages of extensions show while those are on; only administrators manage them.
     effect(() => {
       if (this.auth.isAdmin()) void this.extensions.refresh();
     });
+  }
+
+  /** The easy mode leaves out the advanced pages, except the one in view. */
+  private hiddenForNow(path: string): boolean {
+    return this.panel.simple() && ADVANCED_PAGES.has(path) && !isWithin(this.url(), path);
   }
 
   /** The menu by what one comes to do: the music, the people, the server, what connects or extends it, and oneself. */
@@ -593,12 +605,30 @@ export class Shell {
         ],
       },
     ]
-      .map((section) => ({ ...section, items: section.items.filter((item) => item.visible) }))
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => item.visible && !this.hiddenForNow(item.path)),
+      }))
       .filter((section) => section.items.length > 0),
   );
 }
 
 const OPEN_KEY = 'arcanist.nav.groups';
+
+/** What the easy mode keeps out of the menu until asked for. */
+const ADVANCED_PAGES: ReadonlySet<string> = new Set([
+  '/import',
+  '/videos',
+  '/lyrics/review',
+  '/duplicates',
+  '/stats',
+  '/transcoding',
+  '/database',
+  '/network',
+  '/cloud',
+  '/ai',
+  '/players',
+]);
 
 /** A page under another in the side menu. */
 interface MenuPage {

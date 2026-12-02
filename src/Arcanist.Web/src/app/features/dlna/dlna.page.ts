@@ -1,5 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { BrnDialogContent } from '@spartan-ng/brain/dialog';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
@@ -24,6 +27,9 @@ import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ApiError } from '../../core/api/rest';
 import { EnabledExtensions } from '../../core/extensions/enabled-extensions';
 import { Gql } from '../../core/graphql/gql.service';
+import { Panel } from '../../core/server/panel-mode';
+import { AdvancedToggle } from '../../shared/advanced-toggle';
+import { DlnaWizard } from './dlna-wizard';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
 import { HostHelp } from '../../shared/host-help';
 import type {
@@ -86,6 +92,10 @@ const AllSections: DlnaSection[] = [
     HlmNativeSelectImports,
     TranslatePipe,
     HostHelp,
+    BrnDialogContent,
+    HlmDialogImports,
+    DlnaWizard,
+    AdvancedToggle,
   ],
   providers: [
     provideIcons({
@@ -107,371 +117,455 @@ const AllSections: DlnaSection[] = [
 
     @if (status(); as current) {
       <div class="grid gap-6">
-        <section hlmCard data-tour="dlna-server">
-          <div hlmCardHeader>
-            <h2 hlmCardTitle>{{ 'dlna.server.title' | t }}</h2>
-            <p hlmCardDescription>{{ 'dlna.server.description' | t }}</p>
-            <app-host-help topic="dlna" />
-          </div>
-          <div hlmCardContent class="grid gap-4">
-            <label class="flex items-center gap-2 text-sm font-medium">
-              <hlm-switch
-                [checked]="current.enabled"
-                [disabled]="busy()"
-                (checkedChange)="setEnabled($event)"
-              />
-              {{ (current.enabled ? 'dlna.server.on' : 'dlna.server.off') | t }}
-            </label>
-            @if (current.enabled) {
-              <div class="grid gap-1 text-xs text-muted-foreground">
-                @for (address of current.addresses; track address) {
-                  <code class="break-all">{{ address }}</code>
-                } @empty {
-                  <p>{{ 'dlna.server.noNetwork' | t }}</p>
-                }
-              </div>
-            }
-            @if (!current.convertsFormats) {
-              <p class="text-xs text-muted-foreground">{{ 'dlna.server.noFfmpeg' | t }}</p>
-            }
-            <div class="grid gap-1">
-              <label class="flex items-center gap-2 text-sm font-medium">
-                <hlm-switch
-                  [checked]="current.recordPlays"
-                  [disabled]="busy()"
-                  (checkedChange)="setRecordPlays($event)"
-                />
+        @if (panel.simple()) {
+          <section hlmCard data-tour="dlna-server">
+            <div hlmCardHeader>
+              <h2 hlmCardTitle>
                 {{
-                  (current.recordPlays ? 'dlna.server.recordPlays' : 'dlna.server.playsPaused') | t
+                  (current.enabled && current.libraryIds.length > 0
+                    ? 'easy.dlna.on'
+                    : 'easy.dlna.off'
+                  ) | t
                 }}
-              </label>
-              <p class="text-xs text-muted-foreground">{{ 'dlna.server.recordPlaysHint' | t }}</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Everything devices see, saved together. -->
-        <section hlmCard data-tour="dlna-settings">
-          <div hlmCardHeader>
-            <h2 hlmCardTitle>{{ 'dlna.settings.title' | t }}</h2>
-            <p hlmCardDescription>{{ 'dlna.settings.description' | t }}</p>
-          </div>
-          <div hlmCardContent class="grid gap-6">
-            <hlm-field>
-              <label hlmFieldLabel for="dlnaName">{{ 'dlna.server.name' | t }}</label>
-              <input
-                hlmInput
-                id="dlnaName"
-                name="dlnaName"
-                maxlength="64"
-                [placeholder]="current.name"
-                [(ngModel)]="friendlyName"
-              />
-            </hlm-field>
-
-            <div class="grid gap-2">
-              <h3 class="text-sm font-medium">{{ 'dlna.libraries.title' | t }}</h3>
-              <p class="text-xs text-muted-foreground">{{ 'dlna.libraries.description' | t }}</p>
-              @for (library of libraries(); track library.id) {
-                <label class="flex items-center gap-2 text-sm">
-                  <hlm-checkbox
-                    [checked]="published().includes(library.id)"
-                    (checkedChange)="toggleLibrary(library.id, $event)"
-                  />
-                  {{ library.name }}
-                </label>
-              } @empty {
-                <p class="text-sm text-muted-foreground">{{ 'dlna.libraries.none' | t }}</p>
-              }
-            </div>
-
-            <div class="grid gap-2">
-              <h3 class="text-sm font-medium">{{ 'dlna.sections.title' | t }}</h3>
-              <p class="text-xs text-muted-foreground">{{ 'dlna.sections.description' | t }}</p>
-              <ul class="grid gap-2">
-                @for (section of orderedSections(); track section; let index = $index) {
-                  <li
-                    class="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
-                  >
-                    <label class="flex items-center gap-2">
-                      <hlm-checkbox
-                        [checked]="sections().includes(section)"
-                        (checkedChange)="toggleSection(section, $event)"
-                      />
-                      {{ 'dlna.sections.names.' + section | t }}
-                      @if (section === 'RATED' && !fiveStars()) {
-                        <span class="text-xs text-muted-foreground">{{
-                          'dlna.sections.onlyFiveStars' | t
-                        }}</span>
-                      }
-                    </label>
-                    @if (sections().includes(section)) {
-                      <span class="flex gap-1">
-                        <button
-                          hlmBtn
-                          variant="ghost"
-                          size="icon"
-                          type="button"
-                          [attr.aria-label]="'dlna.sections.up' | t"
-                          [disabled]="sections().indexOf(section) === 0"
-                          (click)="move(section, -1)"
-                        >
-                          <ng-icon name="lucideArrowUp" />
-                        </button>
-                        <button
-                          hlmBtn
-                          variant="ghost"
-                          size="icon"
-                          type="button"
-                          [attr.aria-label]="'dlna.sections.down' | t"
-                          [disabled]="sections().indexOf(section) === sections().length - 1"
-                          (click)="move(section, 1)"
-                        >
-                          <ng-icon name="lucideArrowDown" />
-                        </button>
-                      </span>
-                    }
-                  </li>
+              </h2>
+              <p hlmCardDescription>
+                @if (current.enabled && current.libraryIds.length > 0) {
+                  {{ 'easy.dlna.onHelp' | t: { name: current.name, libraries: publishedNames() } }}
+                } @else {
+                  {{ 'easy.dlna.offHelp' | t }}
                 }
-              </ul>
+              </p>
+              <app-host-help topic="dlna" />
             </div>
-          </div>
-          @if (sections().includes('STARRED')) {
-            <div class="grid gap-2 px-6 pb-2">
-              <h3 class="text-sm font-medium">{{ 'dlna.starTracks.title' | t }}</h3>
-              <p class="text-xs text-muted-foreground">{{ 'dlna.starTracks.description' | t }}</p>
-              @for (user of users(); track user.id) {
-                <label class="flex items-center gap-2 text-sm">
-                  <hlm-checkbox
-                    [checked]="starTracksUsers().includes(user.id)"
-                    (checkedChange)="toggleStarTracksUser(user.id, $event)"
-                  />
-                  {{ user.displayName || user.userName }}
-                </label>
-              }
-            </div>
-          }
-          @if (sections().includes('STARRED') || sections().includes('RATED')) {
-            <hlm-field class="px-6 pb-2">
-              <label hlmFieldLabel for="dlnaRatingsUser">{{
-                'dlna.sections.ratingsUser' | t
-              }}</label>
-              <hlm-native-select
-                id="dlnaRatingsUser"
-                [value]="ratingsUser() ?? ''"
-                (change)="ratingsUser.set($any($event.target).value || null)"
-              >
-                @for (user of users(); track user.id) {
-                  <option hlmNativeSelectOption [value]="user.id">
-                    {{ user.displayName || user.userName }}
-                  </option>
-                }
-              </hlm-native-select>
-              <p hlmFieldDescription>{{ 'dlna.sections.ratingsUserHelp' | t }}</p>
-            </hlm-field>
-          }
-          <div hlmCardFooter>
-            <button hlmBtn type="button" [disabled]="busy()" (click)="save()">
-              {{ 'common.save' | t }}
-            </button>
-          </div>
-        </section>
-
-        <section hlmCard data-tour="dlna-renderers">
-          <div hlmCardHeader>
-            <h2 hlmCardTitle>{{ 'dlna.renderers.title' | t }}</h2>
-            <p hlmCardDescription>{{ 'dlna.renderers.description' | t }}</p>
-          </div>
-          <div hlmCardContent class="grid gap-4">
-            @if (!current.enabled) {
-              <p class="text-sm text-muted-foreground">{{ 'dlna.renderers.off' | t }}</p>
-            } @else {
-              <div class="flex flex-wrap items-center gap-2">
-                @for (renderer of renderers(); track renderer.id) {
-                  <button
-                    hlmBtn
-                    size="sm"
-                    type="button"
-                    [variant]="selected()?.renderer?.id === renderer.id ? 'default' : 'outline'"
-                    (click)="select(renderer)"
-                  >
-                    {{ renderer.name }}
-                  </button>
-                } @empty {
-                  <span class="text-sm text-muted-foreground">{{ 'dlna.renderers.none' | t }}</span>
-                }
-                <button
-                  hlmBtn
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  [attr.aria-label]="'dlna.renderers.refresh' | t"
-                  (click)="loadRenderers()"
-                >
-                  <ng-icon name="lucideRefreshCw" />
-                </button>
-              </div>
-
-              <form class="flex flex-wrap items-end gap-2" (ngSubmit)="addRenderer()">
-                <hlm-field class="min-w-64 flex-1">
-                  <label hlmFieldLabel for="rendererUrl">{{ 'dlna.renderers.addUrl' | t }}</label>
-                  <input
-                    hlmInput
-                    id="rendererUrl"
-                    name="rendererUrl"
-                    type="url"
-                    placeholder="http://192.168.1.30:49152/description.xml"
-                    [(ngModel)]="rendererUrl"
-                  />
-                </hlm-field>
+            <div hlmCardFooter class="flex flex-wrap gap-2">
+              <button hlmBtn type="button" [disabled]="busy()" (click)="assisting.set(true)">
+                {{
+                  (current.enabled && current.libraryIds.length > 0
+                    ? 'easy.dlna.change'
+                    : 'easy.dlna.start'
+                  ) | t
+                }}
+              </button>
+              @if (current.enabled && current.libraryIds.length > 0) {
                 <button
                   hlmBtn
                   variant="outline"
-                  type="submit"
-                  [disabled]="busy() || !rendererUrl.trim()"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="setEnabled(false)"
                 >
-                  {{ 'common.add' | t }}
+                  {{ 'easy.dlna.stop' | t }}
                 </button>
-              </form>
-
-              @if (selected(); as playing) {
-                <div class="grid gap-3 rounded-md border p-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span>
-                      <span class="font-medium">{{ playing.renderer.name }}</span>
-                      @if (playing.renderer.model) {
-                        <span class="text-muted-foreground"> · {{ playing.renderer.model }}</span>
-                      }
-                    </span>
-                    <span hlmBadge variant="secondary">{{
-                      'dlna.states.' + playing.state | t
-                    }}</span>
-                  </div>
-                  @if (playing.track; as track) {
-                    <p class="text-sm">
-                      <span class="font-medium">{{ track.title }}</span>
-                      <span class="text-muted-foreground">
-                        · {{ artistsOf(track) }} · {{ track.album.title }}</span
-                      >
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                      {{ time(playing.positionMs) }} / {{ time(playing.durationMs) }} ·
-                      {{ playing.queueIndex + 1 }} / {{ playing.queue.length }}
-                    </p>
+              }
+            </div>
+          </section>
+        } @else {
+          <section hlmCard data-tour="dlna-server">
+            <div hlmCardHeader>
+              <h2 hlmCardTitle>{{ 'dlna.server.title' | t }}</h2>
+              <p hlmCardDescription>{{ 'dlna.server.description' | t }}</p>
+              <app-host-help topic="dlna" />
+            </div>
+            <div hlmCardContent class="grid gap-4">
+              <label class="flex items-center gap-2 text-sm font-medium">
+                <hlm-switch
+                  [checked]="current.enabled"
+                  [disabled]="busy()"
+                  (checkedChange)="setEnabled($event)"
+                />
+                {{ (current.enabled ? 'dlna.server.on' : 'dlna.server.off') | t }}
+              </label>
+              @if (current.enabled) {
+                <div class="grid gap-1 text-xs text-muted-foreground">
+                  @for (address of current.addresses; track address) {
+                    <code class="break-all">{{ address }}</code>
+                  } @empty {
+                    <p>{{ 'dlna.server.noNetwork' | t }}</p>
                   }
-                  <div class="flex flex-wrap items-center gap-1">
-                    <button
-                      hlmBtn
-                      variant="outline"
-                      size="icon"
-                      type="button"
-                      [attr.aria-label]="'dlna.actions.PREVIOUS' | t"
-                      (click)="control('PREVIOUS')"
-                    >
-                      <ng-icon name="lucideSkipBack" />
-                    </button>
-                    @if (playing.state === 'PLAYING') {
-                      <button
-                        hlmBtn
-                        variant="outline"
-                        size="icon"
-                        type="button"
-                        [attr.aria-label]="'dlna.actions.PAUSE' | t"
-                        (click)="control('PAUSE')"
-                      >
-                        <ng-icon name="lucidePause" />
-                      </button>
-                    } @else {
-                      <button
-                        hlmBtn
-                        variant="outline"
-                        size="icon"
-                        type="button"
-                        [attr.aria-label]="'dlna.actions.PLAY' | t"
-                        (click)="control('PLAY')"
-                      >
-                        <ng-icon name="lucidePlay" />
-                      </button>
-                    }
-                    <button
-                      hlmBtn
-                      variant="outline"
-                      size="icon"
-                      type="button"
-                      [attr.aria-label]="'dlna.actions.STOP' | t"
-                      (click)="control('STOP')"
-                    >
-                      <ng-icon name="lucideSquare" />
-                    </button>
-                    <button
-                      hlmBtn
-                      variant="outline"
-                      size="icon"
-                      type="button"
-                      [attr.aria-label]="'dlna.actions.NEXT' | t"
-                      (click)="control('NEXT')"
-                    >
-                      <ng-icon name="lucideSkipForward" />
-                    </button>
-                    @if (playing.volume !== null && playing.volume !== undefined) {
-                      <label class="ml-3 flex items-center gap-2 text-sm">
-                        {{ 'dlna.renderers.volume' | t }}
-                        <input
-                          type="range"
-                          min="0"
-                          max="100"
-                          [value]="playing.volume"
-                          (change)="setVolume($any($event.target).valueAsNumber)"
-                        />
-                      </label>
-                    }
-                  </div>
-
-                  <form class="flex flex-wrap items-end gap-2" (ngSubmit)="searchAlbums()">
-                    <hlm-field class="min-w-48 flex-1">
-                      <label hlmFieldLabel for="albumSearch">{{
-                        'dlna.renderers.playAlbum' | t
-                      }}</label>
-                      <input
-                        hlmInput
-                        id="albumSearch"
-                        name="albumSearch"
-                        [(ngModel)]="albumSearch"
-                      />
-                    </hlm-field>
-                    <button hlmBtn variant="outline" type="submit" [disabled]="!albumSearch.trim()">
-                      {{ 'dlna.renderers.search' | t }}
-                    </button>
-                  </form>
-                  <ul class="grid gap-1">
-                    @for (album of albums(); track album.id) {
-                      <li class="flex items-center justify-between gap-2 text-sm">
-                        <span class="min-w-0 truncate"
-                          >{{ album.title }} · {{ album.artist.name }}</span
-                        >
-                        <button
-                          hlmBtn
-                          size="sm"
-                          type="button"
-                          [disabled]="busy()"
-                          (click)="playAlbum(album)"
-                        >
-                          {{ 'dlna.actions.PLAY' | t }}
-                        </button>
-                      </li>
-                    }
-                  </ul>
                 </div>
               }
+              @if (!current.convertsFormats) {
+                <p class="text-xs text-muted-foreground">{{ 'dlna.server.noFfmpeg' | t }}</p>
+              }
+              <div class="grid gap-1">
+                <label class="flex items-center gap-2 text-sm font-medium">
+                  <hlm-switch
+                    [checked]="current.recordPlays"
+                    [disabled]="busy()"
+                    (checkedChange)="setRecordPlays($event)"
+                  />
+                  {{
+                    (current.recordPlays ? 'dlna.server.recordPlays' : 'dlna.server.playsPaused')
+                      | t
+                  }}
+                </label>
+                <p class="text-xs text-muted-foreground">{{ 'dlna.server.recordPlaysHint' | t }}</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Everything devices see, saved together. -->
+          <section hlmCard data-tour="dlna-settings">
+            <div hlmCardHeader>
+              <h2 hlmCardTitle>{{ 'dlna.settings.title' | t }}</h2>
+              <p hlmCardDescription>{{ 'dlna.settings.description' | t }}</p>
+            </div>
+            <div hlmCardContent class="grid gap-6">
+              <hlm-field>
+                <label hlmFieldLabel for="dlnaName">{{ 'dlna.server.name' | t }}</label>
+                <input
+                  hlmInput
+                  id="dlnaName"
+                  name="dlnaName"
+                  maxlength="64"
+                  [placeholder]="current.name"
+                  [(ngModel)]="friendlyName"
+                />
+              </hlm-field>
+
+              <div class="grid gap-2">
+                <h3 class="text-sm font-medium">{{ 'dlna.libraries.title' | t }}</h3>
+                <p class="text-xs text-muted-foreground">{{ 'dlna.libraries.description' | t }}</p>
+                @for (library of libraries(); track library.id) {
+                  <label class="flex items-center gap-2 text-sm">
+                    <hlm-checkbox
+                      [checked]="published().includes(library.id)"
+                      (checkedChange)="toggleLibrary(library.id, $event)"
+                    />
+                    {{ library.name }}
+                  </label>
+                } @empty {
+                  <p class="text-sm text-muted-foreground">{{ 'dlna.libraries.none' | t }}</p>
+                }
+              </div>
+
+              <div class="grid gap-2">
+                <h3 class="text-sm font-medium">{{ 'dlna.sections.title' | t }}</h3>
+                <p class="text-xs text-muted-foreground">{{ 'dlna.sections.description' | t }}</p>
+                <ul class="grid gap-2">
+                  @for (section of orderedSections(); track section; let index = $index) {
+                    <li
+                      class="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+                    >
+                      <label class="flex items-center gap-2">
+                        <hlm-checkbox
+                          [checked]="sections().includes(section)"
+                          (checkedChange)="toggleSection(section, $event)"
+                        />
+                        {{ 'dlna.sections.names.' + section | t }}
+                        @if (section === 'RATED' && !fiveStars()) {
+                          <span class="text-xs text-muted-foreground">{{
+                            'dlna.sections.onlyFiveStars' | t
+                          }}</span>
+                        }
+                      </label>
+                      @if (sections().includes(section)) {
+                        <span class="flex gap-1">
+                          <button
+                            hlmBtn
+                            variant="ghost"
+                            size="icon"
+                            type="button"
+                            [attr.aria-label]="'dlna.sections.up' | t"
+                            [disabled]="sections().indexOf(section) === 0"
+                            (click)="move(section, -1)"
+                          >
+                            <ng-icon name="lucideArrowUp" />
+                          </button>
+                          <button
+                            hlmBtn
+                            variant="ghost"
+                            size="icon"
+                            type="button"
+                            [attr.aria-label]="'dlna.sections.down' | t"
+                            [disabled]="sections().indexOf(section) === sections().length - 1"
+                            (click)="move(section, 1)"
+                          >
+                            <ng-icon name="lucideArrowDown" />
+                          </button>
+                        </span>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
+            @if (sections().includes('STARRED')) {
+              <div class="grid gap-2 px-6 pb-2">
+                <h3 class="text-sm font-medium">{{ 'dlna.starTracks.title' | t }}</h3>
+                <p class="text-xs text-muted-foreground">{{ 'dlna.starTracks.description' | t }}</p>
+                @for (user of users(); track user.id) {
+                  <label class="flex items-center gap-2 text-sm">
+                    <hlm-checkbox
+                      [checked]="starTracksUsers().includes(user.id)"
+                      (checkedChange)="toggleStarTracksUser(user.id, $event)"
+                    />
+                    {{ user.displayName || user.userName }}
+                  </label>
+                }
+              </div>
             }
-          </div>
-        </section>
+            @if (sections().includes('STARRED') || sections().includes('RATED')) {
+              <hlm-field class="px-6 pb-2">
+                <label hlmFieldLabel for="dlnaRatingsUser">{{
+                  'dlna.sections.ratingsUser' | t
+                }}</label>
+                <hlm-native-select
+                  id="dlnaRatingsUser"
+                  [value]="ratingsUser() ?? ''"
+                  (change)="ratingsUser.set($any($event.target).value || null)"
+                >
+                  @for (user of users(); track user.id) {
+                    <option hlmNativeSelectOption [value]="user.id">
+                      {{ user.displayName || user.userName }}
+                    </option>
+                  }
+                </hlm-native-select>
+                <p hlmFieldDescription>{{ 'dlna.sections.ratingsUserHelp' | t }}</p>
+              </hlm-field>
+            }
+            <div hlmCardFooter>
+              <button hlmBtn type="button" [disabled]="busy()" (click)="save()">
+                {{ 'common.save' | t }}
+              </button>
+            </div>
+          </section>
+        }
+
+        @if (!panel.simple()) {
+          <section hlmCard data-tour="dlna-renderers">
+            <div hlmCardHeader>
+              <h2 hlmCardTitle>{{ 'dlna.renderers.title' | t }}</h2>
+              <p hlmCardDescription>{{ 'dlna.renderers.description' | t }}</p>
+            </div>
+            <div hlmCardContent class="grid gap-4">
+              @if (!current.enabled) {
+                <p class="text-sm text-muted-foreground">{{ 'dlna.renderers.off' | t }}</p>
+              } @else {
+                <div class="flex flex-wrap items-center gap-2">
+                  @for (renderer of renderers(); track renderer.id) {
+                    <button
+                      hlmBtn
+                      size="sm"
+                      type="button"
+                      [variant]="selected()?.renderer?.id === renderer.id ? 'default' : 'outline'"
+                      (click)="select(renderer)"
+                    >
+                      {{ renderer.name }}
+                    </button>
+                  } @empty {
+                    <span class="text-sm text-muted-foreground">{{
+                      'dlna.renderers.none' | t
+                    }}</span>
+                  }
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon"
+                    type="button"
+                    [attr.aria-label]="'dlna.renderers.refresh' | t"
+                    (click)="loadRenderers()"
+                  >
+                    <ng-icon name="lucideRefreshCw" />
+                  </button>
+                </div>
+
+                <form class="flex flex-wrap items-end gap-2" (ngSubmit)="addRenderer()">
+                  <hlm-field class="min-w-64 flex-1">
+                    <label hlmFieldLabel for="rendererUrl">{{ 'dlna.renderers.addUrl' | t }}</label>
+                    <input
+                      hlmInput
+                      id="rendererUrl"
+                      name="rendererUrl"
+                      type="url"
+                      placeholder="http://192.168.1.30:49152/description.xml"
+                      [(ngModel)]="rendererUrl"
+                    />
+                  </hlm-field>
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    type="submit"
+                    [disabled]="busy() || !rendererUrl.trim()"
+                  >
+                    {{ 'common.add' | t }}
+                  </button>
+                </form>
+
+                @if (selected(); as playing) {
+                  <div class="grid gap-3 rounded-md border p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span>
+                        <span class="font-medium">{{ playing.renderer.name }}</span>
+                        @if (playing.renderer.model) {
+                          <span class="text-muted-foreground"> · {{ playing.renderer.model }}</span>
+                        }
+                      </span>
+                      <span hlmBadge variant="secondary">{{
+                        'dlna.states.' + playing.state | t
+                      }}</span>
+                    </div>
+                    @if (playing.track; as track) {
+                      <p class="text-sm">
+                        <span class="font-medium">{{ track.title }}</span>
+                        <span class="text-muted-foreground">
+                          · {{ artistsOf(track) }} · {{ track.album.title }}</span
+                        >
+                      </p>
+                      <p class="text-xs text-muted-foreground">
+                        {{ time(playing.positionMs) }} / {{ time(playing.durationMs) }} ·
+                        {{ playing.queueIndex + 1 }} / {{ playing.queue.length }}
+                      </p>
+                    }
+                    <div class="flex flex-wrap items-center gap-1">
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        size="icon"
+                        type="button"
+                        [attr.aria-label]="'dlna.actions.PREVIOUS' | t"
+                        (click)="control('PREVIOUS')"
+                      >
+                        <ng-icon name="lucideSkipBack" />
+                      </button>
+                      @if (playing.state === 'PLAYING') {
+                        <button
+                          hlmBtn
+                          variant="outline"
+                          size="icon"
+                          type="button"
+                          [attr.aria-label]="'dlna.actions.PAUSE' | t"
+                          (click)="control('PAUSE')"
+                        >
+                          <ng-icon name="lucidePause" />
+                        </button>
+                      } @else {
+                        <button
+                          hlmBtn
+                          variant="outline"
+                          size="icon"
+                          type="button"
+                          [attr.aria-label]="'dlna.actions.PLAY' | t"
+                          (click)="control('PLAY')"
+                        >
+                          <ng-icon name="lucidePlay" />
+                        </button>
+                      }
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        size="icon"
+                        type="button"
+                        [attr.aria-label]="'dlna.actions.STOP' | t"
+                        (click)="control('STOP')"
+                      >
+                        <ng-icon name="lucideSquare" />
+                      </button>
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        size="icon"
+                        type="button"
+                        [attr.aria-label]="'dlna.actions.NEXT' | t"
+                        (click)="control('NEXT')"
+                      >
+                        <ng-icon name="lucideSkipForward" />
+                      </button>
+                      @if (playing.volume !== null && playing.volume !== undefined) {
+                        <label class="ml-3 flex items-center gap-2 text-sm">
+                          {{ 'dlna.renderers.volume' | t }}
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            [value]="playing.volume"
+                            (change)="setVolume($any($event.target).valueAsNumber)"
+                          />
+                        </label>
+                      }
+                    </div>
+
+                    <form class="flex flex-wrap items-end gap-2" (ngSubmit)="searchAlbums()">
+                      <hlm-field class="min-w-48 flex-1">
+                        <label hlmFieldLabel for="albumSearch">{{
+                          'dlna.renderers.playAlbum' | t
+                        }}</label>
+                        <input
+                          hlmInput
+                          id="albumSearch"
+                          name="albumSearch"
+                          [(ngModel)]="albumSearch"
+                        />
+                      </hlm-field>
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        type="submit"
+                        [disabled]="!albumSearch.trim()"
+                      >
+                        {{ 'dlna.renderers.search' | t }}
+                      </button>
+                    </form>
+                    <ul class="grid gap-1">
+                      @for (album of albums(); track album.id) {
+                        <li class="flex items-center justify-between gap-2 text-sm">
+                          <span class="min-w-0 truncate"
+                            >{{ album.title }} · {{ album.artist.name }}</span
+                          >
+                          <button
+                            hlmBtn
+                            size="sm"
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="playAlbum(album)"
+                          >
+                            {{ 'dlna.actions.PLAY' | t }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+              }
+            </div>
+          </section>
+        }
       </div>
     }
+    <app-advanced-toggle class="mt-4" />
+
+    <hlm-dialog [state]="assisting() ? 'open' : 'closed'" (closed)="assisting.set(false)">
+      <hlm-dialog-content class="sm:max-w-lg" *brnDialogContent="let ctx">
+        @if (status(); as current) {
+          <app-dlna-wizard
+            [status]="current"
+            [libraries]="libraries()"
+            (saved)="assisted()"
+            (cancelled)="assisting.set(false)"
+          />
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class DlnaPage implements OnInit, OnDestroy {
   private readonly gql = inject(Gql);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly panel = inject(Panel);
+  /** The easy mode's assistant is open. */
+  protected readonly assisting = signal(false);
+  protected readonly publishedNames = computed(() =>
+    this.libraries()
+      .filter((l) => this.status()?.libraryIds.includes(l.id))
+      .map((l) => l.name)
+      .join(', '),
+  );
+
+  protected async assisted(): Promise<void> {
+    this.assisting.set(false);
+    await this.load();
+    if (this.status()?.enabled) await this.loadRenderers();
+  }
   private readonly enabledExtensions = inject(EnabledExtensions);
   private readonly i18n = inject(I18n);
 
@@ -505,6 +599,8 @@ export class DlnaPage implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     await this.load();
+    // Just switched on in Extensions.
+    if (this.route.snapshot.queryParamMap.has('setup')) this.assisting.set(true);
     if (this.status()?.enabled) await this.loadRenderers();
   }
 

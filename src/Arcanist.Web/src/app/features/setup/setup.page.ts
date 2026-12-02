@@ -1,4 +1,8 @@
 import { Edition } from '../../core/server/edition';
+import { Panel, PanelModeName } from '../../core/server/panel-mode';
+import { Choice, Choices } from '../../shared/choices';
+import { SetupFamilyStep } from './setup-family';
+import { NgTemplateOutlet } from '@angular/common';
 import { Brand } from '../../shared/brand';
 import { LegalTerms, LegalTermsView } from '../../shared/legal-terms';
 import { PrivacyChoice, PrivacyLevel } from '../../shared/privacy-level';
@@ -200,6 +204,9 @@ const PROGRESS_MS = 1500;
     LegalTermsView,
     CountPipe,
     BytesPipe,
+    Choices,
+    SetupFamilyStep,
+    NgTemplateOutlet,
   ],
   providers: [
     provideIcons({
@@ -253,7 +260,64 @@ export class SetupPage implements OnInit {
     void this.next();
   }
 
+  private readonly panel = inject(Panel);
+  /** The easy wizard (proposed) asks the little it needs; the advanced one, everything. */
+  protected readonly panelMode = signal<PanelModeName>('EASY');
+  protected readonly easy = computed(() => this.panelMode() === 'EASY');
+  /** In the easy wizard, whether ffmpeg is downloaded on finishing when the server has none. */
+  protected downloadFfmpegOnFinish = true;
+
+  protected readonly modeChoices = computed<Choice[]>(() => {
+    this.i18n.language();
+    return ['EASY', 'ADVANCED'].map((value) => ({
+      value,
+      title: this.i18n.t(`easy.panel.${value}.title`),
+      help: this.i18n.t(`easy.setup.mode.${value}`),
+    }));
+  });
+
+  protected async chooseMode(mode: PanelModeName): Promise<void> {
+    this.panelMode.set(mode);
+    this.extras.describeUsers(mode === 'EASY');
+    if (!this.reconfigure) {
+      // Each wizard's own defaults for what only the advanced one asks.
+      this.requireSecondFactor = mode === 'ADVANCED';
+      if (mode === 'EASY') {
+        this.provider = 'SQLITE';
+        this.connectionString = '';
+      }
+    }
+    this.error.set(null);
+    await this.loadTermsIfShown('welcome');
+    this.persist();
+  }
+
+  /** The easy wizard asks for the terms where it starts. */
+  private async loadTermsIfShown(step: Step): Promise<void> {
+    const shown = step === 'terms' || (step === 'welcome' && this.easy() && !this.reconfigure);
+    if (shown && this.terms()?.language !== this.i18n.language()) await this.loadTerms();
+  }
+
+  /** Where a step's title and description are: the easy wizard words some of them its own way. */
+  protected stepKey(step: Step = this.step()): string {
+    const own = this.easy() && ['welcome', 'libraries', 'users', 'review'].includes(step);
+    return (own ? 'easy.setup.steps.' : 'setup.steps.') + step;
+  }
+
+  /** The step that has what another asks, in the wizard being shown. */
+  private shownStep(step: Step): Step {
+    if (!this.easy() || this.steps().includes(step)) return step;
+    if (step === 'import') return 'libraries';
+    if (step === 'terms') return 'welcome';
+    return ['code', 'secondFactor', 'progress'].includes(step) ? step : 'review';
+  }
+
   protected readonly steps = computed<Step[]>(() => {
+    if (this.easy()) {
+      if (this.reconfigure) return ['welcome', 'libraries', 'users', 'review'];
+      const short: Step[] = ['welcome', 'admin', 'libraries', 'users', 'review'];
+      return this.status()?.requiresCode ? ['code', ...short] : short;
+    }
     if (this.reconfigure)
       return [
         'welcome',
@@ -333,6 +397,7 @@ export class SetupPage implements OnInit {
       for (const key of this.onlineServiceKeys) this.onlineServices[key] = false;
     else if (!wasAllowed) for (const key of this.onlineServiceKeys) this.onlineServices[key] = true;
     if (this.statisticsForced()) this.shareStatistics = 'no';
+    else if (this.easy()) this.shareStatistics = 'yes';
   }
 
   /** Anonymous statistics cannot be sent with these choices. */
@@ -350,6 +415,17 @@ export class SetupPage implements OnInit {
         .filter((l) => !l.visibleToAll && l.folders.length > 0 && l.name.trim())
         .map((l) => l.name.trim()),
     ];
+  }
+
+  /** Who listens, for the easy wizard's last step: those the server already has (running it again), then the new. */
+  protected peopleSummary(): string {
+    const me = this.auth.user()?.userName;
+    const existing = this.reconfigure
+      ? this.existingUsers()
+          .filter((u) => u.userName !== me)
+          .map((u) => u.displayName || u.userName)
+      : [];
+    return [...existing, this.usersSummary()].filter(Boolean).join(', ');
   }
 
   /** The privacy choices, for the review step. */
@@ -370,8 +446,12 @@ export class SetupPage implements OnInit {
   protected usersSummary(): string {
     const created = this.extras
       .users()
-      .map((u) => u.userName.trim())
-      .filter((name) => name);
+      .filter((u) => u.userName.trim())
+      .map((u) =>
+        this.easy() && u.kind
+          ? `${u.userName.trim()} (${this.i18n.t(`easy.kinds.${u.kind}.title`)})`
+          : u.userName.trim(),
+      );
     const imported = this.importedUsers();
     const migrated = imported.length
       ? [
@@ -448,7 +528,12 @@ export class SetupPage implements OnInit {
     this.dlnaChoice.set(choice);
     this.migrateFrom = 'dlna';
     this.importDialog.set(null);
+    this.importChanged();
     this.persist();
+  }
+
+  private importChanged(): void {
+    if (this.easy() && !this.reconfigure) this.mergeImportLibraries();
   }
 
   protected openImport(kind: ImportKind | 'none'): void {
@@ -467,11 +552,13 @@ export class SetupPage implements OnInit {
     this.migrateFrom = kind;
     this.importDialog.set(null);
     this.error.set(null);
+    this.importChanged();
     this.persist();
   }
 
   protected clearImport(): void {
     this.migrateFrom = 'none';
+    this.importChanged();
     this.persist();
   }
 
@@ -634,6 +721,7 @@ export class SetupPage implements OnInit {
       // The answers as they are now.
       const current = (await this.gql.query(ServerConfigurationQuery)).serverConfiguration;
       this.ratingMode = current.ratingMode;
+      this.panelMode.set(current.panelMode);
       this.requireSecondFactor = current.requireSecondFactor;
       this.shareStatistics = current.shareAnonymousStatistics ? 'yes' : 'no';
       this.ffmpegPath = current.ffmpegPath ?? '';
@@ -682,6 +770,7 @@ export class SetupPage implements OnInit {
       // Only new libraries are added here: none to start with when there are some.
       if (existing.length > 0) this.libraries.set([]);
       this.status.set({ requiresCode: false } as SetupStatus);
+      this.extras.describeUsers(this.easy());
       this.step.set('welcome');
       return;
     }
@@ -699,8 +788,10 @@ export class SetupPage implements OnInit {
       return;
     }
     this.status.set(status);
+    this.requireSecondFactor = false;
     this.step.set(status.requiresCode ? 'code' : 'welcome');
     await this.restoreDraft();
+    await this.loadTermsIfShown(this.step());
   }
 
   /** Keeps the answers in this tab (never the passwords): a reload goes on where it was. */
@@ -712,6 +803,8 @@ export class SetupPage implements OnInit {
       this.mstream.analyzed?.folder != null && !this.mstream.analyzed.server;
     const draft = {
       step: this.step(),
+      panelMode: this.panelMode(),
+      downloadFfmpegOnFinish: this.downloadFfmpegOnFinish,
       code: this.code,
       termsAccepted: this.termsAccepted,
       provider: this.provider,
@@ -790,6 +883,8 @@ export class SetupPage implements OnInit {
       }
       this.code = draft.code;
     }
+    this.panelMode.set(draft.panelMode ?? 'EASY');
+    this.downloadFfmpegOnFinish = draft.downloadFfmpegOnFinish ?? true;
     this.termsAccepted = draft.termsAccepted ?? false;
     if (this.termsAccepted) await this.loadTerms();
     this.provider = draft.provider ?? this.provider;
@@ -818,7 +913,7 @@ export class SetupPage implements OnInit {
     this.noTelemetry = draft.noTelemetry ?? false;
     this.externalServices = draft.externalServices ?? 'ALL';
     this.openSourceOnly = draft.openSourceOnly ?? false;
-    this.requireSecondFactor = draft.requireSecondFactor ?? true;
+    this.requireSecondFactor = draft.requireSecondFactor ?? !this.easy();
     this.shareStatistics = draft.shareStatistics ?? 'yes';
     const extras = draft.extras ?? {};
     this.extras.users.set(extras.users ?? []);
@@ -833,7 +928,8 @@ export class SetupPage implements OnInit {
     Object.assign(this.extras.extensions, extras.extensions ?? {});
     this.extras.extensionUrls.set(extras.extensionUrls ?? []);
     if (this.steps().includes(draft.step)) this.step.set(draft.step);
-    if (this.step() === 'media') await this.detectFfmpeg();
+    if (this.step() === 'media' || (this.easy() && this.step() === 'review'))
+      await this.detectFfmpeg();
   }
 
   /**
@@ -860,9 +956,10 @@ export class SetupPage implements OnInit {
   /** Shows a step, and what it needs when it opens. */
   private async arrive(step: Step): Promise<void> {
     this.step.set(step);
-    if (step === 'terms' && this.terms()?.language !== this.i18n.language()) await this.loadTerms();
-    if (step === 'media' && !this.ffmpegDetected()) await this.detectFfmpeg();
-    if (step === 'import' && this.arcanistOnImport) {
+    await this.loadTermsIfShown(step);
+    if ((step === 'media' || (this.easy() && step === 'review')) && !this.ffmpegDetected())
+      await this.detectFfmpeg();
+    if (step === this.shownStep('import') && this.arcanistOnImport) {
       this.arcanistOnImport = false;
       if (this.migrateFrom !== 'arcanist') this.importDialog.set('arcanist');
     }
@@ -871,6 +968,7 @@ export class SetupPage implements OnInit {
 
   protected setLanguage(language: string): void {
     this.i18n.setLanguage(language as Language);
+    void this.loadTermsIfShown(this.step());
   }
 
   protected back(): void {
@@ -978,7 +1076,7 @@ export class SetupPage implements OnInit {
 
   protected goTo(step: Step): void {
     this.error.set(null);
-    void this.arrive(step);
+    void this.arrive(this.shownStep(step));
   }
 
   protected async testDatabase(): Promise<void> {
@@ -1161,6 +1259,36 @@ export class SetupPage implements OnInit {
     });
   }
 
+  /** The easy wizard says on its last step that ffmpeg will be downloaded, and it can be turned down there. */
+  protected needsFfmpeg(): boolean {
+    return (
+      !this.ffmpegPath.trim() &&
+      this.ffmpegDetected()?.available === false &&
+      this.ffmpegDownload()?.canDownload === true
+    );
+  }
+
+  /** Starts that download, which goes on by itself; without it the server works, only converting less. */
+  private async startFfmpegDownload(): Promise<void> {
+    if (!this.easy() || !this.downloadFfmpegOnFinish || !this.needsFfmpeg()) return;
+    try {
+      if (this.reconfigure) await this.gql.mutate(InstallFfmpegMutation, {});
+      else await this.setup.installFfmpeg();
+    } catch (error) {
+      toast.error(this.i18n.error(ApiError.from(error).code));
+    }
+  }
+
+  /** The libraries the easy wizard's last step lists. */
+  protected librarySummary(): string {
+    return [
+      ...this.existingLibraries().map((l) => l.name),
+      ...this.libraries()
+        .filter((l) => l.folders.length > 0)
+        .map((l) => l.name.trim()),
+    ].join(', ');
+  }
+
   /** Saves the answers again, adds the new libraries and goes back to the panel. */
   private async finishReconfigure(): Promise<void> {
     this.busy.set(true);
@@ -1176,8 +1304,11 @@ export class SetupPage implements OnInit {
           ffmpegPath: this.ffmpegPath.trim() || null,
           privacy: { noTelemetry: this.noTelemetry, externalServices: this.externalServices },
           requireSecondFactor: this.requireSecondFactor,
+          panelMode: this.panelMode(),
         },
       });
+      this.panel.set(this.panelMode());
+      await this.startFfmpegDownload();
       if (this.openSourceOnly !== this.edition.openSourceOnly())
         await this.gql.mutate(SetOpenSourceModeMutation, {
           input: { enabled: this.openSourceOnly },
@@ -1206,7 +1337,8 @@ export class SetupPage implements OnInit {
       const apiError = ApiError.from(error);
       this.fieldErrors.set(apiError.fields);
       this.error.set(this.i18n.error(apiError.code));
-      if (Object.keys(apiError.fields).some((field) => field === 'path')) this.step.set('media');
+      if (Object.keys(apiError.fields).some((field) => field === 'path'))
+        this.step.set(this.shownStep('media'));
     } finally {
       this.busy.set(false);
     }
@@ -1218,14 +1350,16 @@ export class SetupPage implements OnInit {
     const missing = this.missingAfterReload();
     if (missing) {
       this.error.set(this.i18n.t(missing.message));
-      this.step.set(missing.step);
+      this.step.set(this.shownStep(missing.step));
       return;
     }
     this.busy.set(true);
     this.error.set(null);
     this.fieldErrors.set({});
     try {
+      await this.startFfmpegDownload();
       await this.setup.complete({
+        panelMode: this.panelMode(),
         database: this.status()?.database.lockedByEnvironment
           ? null
           : {
@@ -1312,8 +1446,9 @@ export class SetupPage implements OnInit {
           prefixes[s]!.some((prefix) => field.startsWith(prefix)),
         ),
       );
-      if (step) this.step.set(step);
-      if (['mstream', 'arcanist', 'dlna'].includes(apiError.code)) this.step.set('import');
+      if (step) this.step.set(this.shownStep(step));
+      if (['mstream', 'arcanist', 'dlna'].includes(apiError.code))
+        this.step.set(this.shownStep('import'));
     } finally {
       this.busy.set(false);
     }
@@ -1322,6 +1457,7 @@ export class SetupPage implements OnInit {
   /** Signed in: the choices that need a session, then the progress of what started. */
   protected async afterSignIn(): Promise<void> {
     this.secondFactorPairing.set(null);
+    this.panel.set(this.panelMode());
     await this.applyExtras();
     // The import runs on the server now; the wizard follows it until it ends (a reload comes back here).
     this.importing = this.migrateFrom !== 'none';
@@ -1478,6 +1614,9 @@ export class SetupPage implements OnInit {
         } finally {
           this.busy.set(false);
         }
+      case 'welcome':
+        // The easy wizard has the terms on its first step.
+        return !this.easy() || this.reconfigure || (await this.validate('terms'));
       case 'terms':
         if (!this.termsAccepted || !this.terms()) {
           this.error.set(this.i18n.t('setup.terms.required'));
@@ -1533,6 +1672,8 @@ export class SetupPage implements OnInit {
         if (!this.reconfigure) this.mergeImportLibraries();
         return true;
       case 'libraries':
+        // Where the easy wizard asks about another server too.
+        if (this.easy() && !(await this.validate('import'))) return false;
         if (
           this.libraries().some((library) => library.folders.length > 0 && !library.name.trim())
         ) {

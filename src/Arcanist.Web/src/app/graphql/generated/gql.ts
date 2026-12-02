@@ -51,7 +51,7 @@ type Documents = {
     "\n  mutation SetAnalysisEnabled($enabled: Boolean!) {\n    setAnalysisEnabled(enabled: $enabled) {\n      ...AnalysisProgressFields\n    }\n  }\n": typeof types.SetAnalysisEnabledDocument,
     "\n  subscription AnalysisProgressChanged {\n    analysisProgressChanged {\n      ...AnalysisProgressFields\n    }\n  }\n": typeof types.AnalysisProgressChangedDocument,
     "\n  fragment FfmpegStatusFields on FfmpegStatus {\n    available\n    path\n    version\n    source\n    configuredPath\n    configuredPathWorks\n    canDownload\n    outdated\n    recommendedVersion\n    downloaded\n    features {\n      kind\n      encoder\n    }\n    download {\n      state\n      bytesReceived\n      totalBytes\n      version\n      error\n    }\n  }\n": typeof types.FfmpegStatusFieldsFragmentDoc,
-    "\n  fragment ServerConfigurationFields on ServerConfiguration {\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n": typeof types.ServerConfigurationFieldsFragmentDoc,
+    "\n  fragment ServerConfigurationFields on ServerConfiguration {\n    panelMode\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n": typeof types.ServerConfigurationFieldsFragmentDoc,
     "\n  query Privacy {\n    privacy {\n      noTelemetry\n      externalServices\n    }\n    anonymousStatistics\n  }\n": typeof types.PrivacyDocument,
     "\n  mutation SetPrivacy($input: SetPrivacyInput!) {\n    setPrivacy(input: $input) {\n      noTelemetry\n      externalServices\n    }\n  }\n": typeof types.SetPrivacyDocument,
     "\n  query SetupExtras {\n    users {\n      id\n      userName\n      displayName\n      role\n    }\n    p2pStatus {\n      enabled\n      customName\n      relay\n      relayUrl\n      bandwidthKbps\n      maxStreams\n    }\n    extensions {\n      id\n      builtIn\n      enabled\n    }\n  }\n": typeof types.SetupExtrasDocument,
@@ -97,6 +97,7 @@ type Documents = {
     "\n  mutation IgnoreImportItem($id: ID!) {\n    ignoreImportItem(id: $id) {\n      ...ImportItemFields\n    }\n  }\n": typeof types.IgnoreImportItemDocument,
     "\n  mutation DiscardImportItem($id: ID!) {\n    discardImportItem(id: $id) {\n      ...ImportItemFields\n    }\n  }\n": typeof types.DiscardImportItemDocument,
     "\n  query RatingMode {\n    serverInfo {\n      ratingMode\n    }\n  }\n": typeof types.RatingModeDocument,
+    "\n  mutation SetPanelMode($mode: PanelMode!) {\n    setPanelMode(mode: $mode)\n  }\n": typeof types.SetPanelModeDocument,
     "\n  mutation SetRatingMode($mode: RatingMode!) {\n    setRatingMode(mode: $mode)\n  }\n": typeof types.SetRatingModeDocument,
     "\n  fragment StatsTrackFields on Track {\n    id\n    title\n    album {\n      id\n      title\n    }\n    artists {\n      artistId\n      name\n      role\n    }\n  }\n": typeof types.StatsTrackFieldsFragmentDoc,
     "\n  fragment ListeningStatsFields on ListeningStats {\n    period\n    from\n    plays\n    listenedMs\n    distinctTracks\n    skips\n    listeners\n    activeDays\n    playsByHour\n    playsByWeekday\n    topGenres {\n      genre\n      plays\n    }\n    bucket\n    timeline {\n      start\n      plays\n      listenedMs\n    }\n    topTracks {\n      plays\n      track {\n        ...StatsTrackFields\n      }\n    }\n    topArtists {\n      plays\n      artist {\n        id\n        name\n      }\n    }\n    topAlbums {\n      plays\n      album {\n        id\n        title\n        artworkId\n        artist {\n          id\n          name\n        }\n      }\n    }\n  }\n": typeof types.ListeningStatsFieldsFragmentDoc,
@@ -368,7 +369,7 @@ const documents: Documents = {
     "\n  mutation SetAnalysisEnabled($enabled: Boolean!) {\n    setAnalysisEnabled(enabled: $enabled) {\n      ...AnalysisProgressFields\n    }\n  }\n": types.SetAnalysisEnabledDocument,
     "\n  subscription AnalysisProgressChanged {\n    analysisProgressChanged {\n      ...AnalysisProgressFields\n    }\n  }\n": types.AnalysisProgressChangedDocument,
     "\n  fragment FfmpegStatusFields on FfmpegStatus {\n    available\n    path\n    version\n    source\n    configuredPath\n    configuredPathWorks\n    canDownload\n    outdated\n    recommendedVersion\n    downloaded\n    features {\n      kind\n      encoder\n    }\n    download {\n      state\n      bytesReceived\n      totalBytes\n      version\n      error\n    }\n  }\n": types.FfmpegStatusFieldsFragmentDoc,
-    "\n  fragment ServerConfigurationFields on ServerConfiguration {\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n": types.ServerConfigurationFieldsFragmentDoc,
+    "\n  fragment ServerConfigurationFields on ServerConfiguration {\n    panelMode\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n": types.ServerConfigurationFieldsFragmentDoc,
     "\n  query Privacy {\n    privacy {\n      noTelemetry\n      externalServices\n    }\n    anonymousStatistics\n  }\n": types.PrivacyDocument,
     "\n  mutation SetPrivacy($input: SetPrivacyInput!) {\n    setPrivacy(input: $input) {\n      noTelemetry\n      externalServices\n    }\n  }\n": types.SetPrivacyDocument,
     "\n  query SetupExtras {\n    users {\n      id\n      userName\n      displayName\n      role\n    }\n    p2pStatus {\n      enabled\n      customName\n      relay\n      relayUrl\n      bandwidthKbps\n      maxStreams\n    }\n    extensions {\n      id\n      builtIn\n      enabled\n    }\n  }\n": types.SetupExtrasDocument,
@@ -414,6 +415,7 @@ const documents: Documents = {
     "\n  mutation IgnoreImportItem($id: ID!) {\n    ignoreImportItem(id: $id) {\n      ...ImportItemFields\n    }\n  }\n": types.IgnoreImportItemDocument,
     "\n  mutation DiscardImportItem($id: ID!) {\n    discardImportItem(id: $id) {\n      ...ImportItemFields\n    }\n  }\n": types.DiscardImportItemDocument,
     "\n  query RatingMode {\n    serverInfo {\n      ratingMode\n    }\n  }\n": types.RatingModeDocument,
+    "\n  mutation SetPanelMode($mode: PanelMode!) {\n    setPanelMode(mode: $mode)\n  }\n": types.SetPanelModeDocument,
     "\n  mutation SetRatingMode($mode: RatingMode!) {\n    setRatingMode(mode: $mode)\n  }\n": types.SetRatingModeDocument,
     "\n  fragment StatsTrackFields on Track {\n    id\n    title\n    album {\n      id\n      title\n    }\n    artists {\n      artistId\n      name\n      role\n    }\n  }\n": types.StatsTrackFieldsFragmentDoc,
     "\n  fragment ListeningStatsFields on ListeningStats {\n    period\n    from\n    plays\n    listenedMs\n    distinctTracks\n    skips\n    listeners\n    activeDays\n    playsByHour\n    playsByWeekday\n    topGenres {\n      genre\n      plays\n    }\n    bucket\n    timeline {\n      start\n      plays\n      listenedMs\n    }\n    topTracks {\n      plays\n      track {\n        ...StatsTrackFields\n      }\n    }\n    topArtists {\n      plays\n      artist {\n        id\n        name\n      }\n    }\n    topAlbums {\n      plays\n      album {\n        id\n        title\n        artworkId\n        artist {\n          id\n          name\n        }\n      }\n    }\n  }\n": types.ListeningStatsFieldsFragmentDoc,
@@ -813,7 +815,7 @@ export function graphql(source: "\n  fragment FfmpegStatusFields on FfmpegStatus
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment ServerConfigurationFields on ServerConfiguration {\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n"): (typeof documents)["\n  fragment ServerConfigurationFields on ServerConfiguration {\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n"];
+export function graphql(source: "\n  fragment ServerConfigurationFields on ServerConfiguration {\n    panelMode\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n"): (typeof documents)["\n  fragment ServerConfigurationFields on ServerConfiguration {\n    panelMode\n    requireSecondFactor\n    defaultLanguage\n    ratingMode\n    shareAnonymousStatistics\n    ffmpegPath\n    onlineServices {\n      musicBrainz\n      acoustId\n      coverArtArchive\n      lyrics\n    }\n    privacy {\n      noTelemetry\n      externalServices\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -994,6 +996,10 @@ export function graphql(source: "\n  mutation DiscardImportItem($id: ID!) {\n   
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query RatingMode {\n    serverInfo {\n      ratingMode\n    }\n  }\n"): (typeof documents)["\n  query RatingMode {\n    serverInfo {\n      ratingMode\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetPanelMode($mode: PanelMode!) {\n    setPanelMode(mode: $mode)\n  }\n"): (typeof documents)["\n  mutation SetPanelMode($mode: PanelMode!) {\n    setPanelMode(mode: $mode)\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

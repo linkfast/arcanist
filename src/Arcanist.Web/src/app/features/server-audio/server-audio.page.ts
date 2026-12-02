@@ -1,6 +1,8 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { BrnDialogContent } from '@spartan-ng/brain/dialog';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucidePause,
@@ -22,6 +24,9 @@ import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { ApiError } from '../../core/api/rest';
 import { EnabledExtensions } from '../../core/extensions/enabled-extensions';
 import { Gql } from '../../core/graphql/gql.service';
+import { Panel } from '../../core/server/panel-mode';
+import { AdvancedToggle } from '../../shared/advanced-toggle';
+import { WaveWizard } from './wave-wizard';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
 import { HostHelp } from '../../shared/host-help';
 import type {
@@ -50,7 +55,7 @@ const Server = 'server';
 
 /**
  * Server audio: the server plays on an audio device attached to it (speakers, a USB DAC, HDMI). Administrators choose
- * the device and its name; it is a device of "play to" and of Ultimate Connect, which this page also controls.
+ * the device and its name; it is a device of "play to" and of Ultimate Wave, which this page also controls.
  */
 @Component({
   selector: 'app-server-audio-page',
@@ -67,6 +72,10 @@ const Server = 'server';
     HlmSwitchImports,
     TranslatePipe,
     HostHelp,
+    BrnDialogContent,
+    HlmDialogImports,
+    WaveWizard,
+    AdvancedToggle,
   ],
   providers: [
     provideIcons({
@@ -139,10 +148,21 @@ const Server = 'server';
                 {{ 'serverAudio.output.connect' | t: { count: current.connectAccounts } }}
               </p>
             }
+            @if (panel.simple()) {
+              <button
+                hlmBtn
+                type="button"
+                class="justify-self-start"
+                [disabled]="busy()"
+                (click)="assisting.set(true)"
+              >
+                {{ 'easy.wave.start' | t }}
+              </button>
+            }
           </div>
         </section>
 
-        @if (current.enabled && current.available) {
+        @if (current.enabled && current.available && !panel.simple()) {
           <section hlmCard data-tour="server-audio-device">
             <div hlmCardHeader>
               <h2 hlmCardTitle>{{ 'serverAudio.settings.title' | t }}</h2>
@@ -203,7 +223,9 @@ const Server = 'server';
               </button>
             </div>
           </section>
+        }
 
+        @if (current.enabled && current.available) {
           <section hlmCard data-tour="server-audio-playing">
             <div hlmCardHeader>
               <h2 hlmCardTitle>{{ 'serverAudio.playing.title' | t }}</h2>
@@ -342,11 +364,28 @@ const Server = 'server';
         }
       </div>
     }
+    <app-advanced-toggle class="mt-4" />
+
+    <hlm-dialog [state]="assisting() ? 'open' : 'closed'" (closed)="assisting() && assisted()">
+      <hlm-dialog-content class="sm:max-w-lg" *brnDialogContent="let ctx">
+        <app-wave-wizard (saved)="assisted()" (cancelled)="assisted()" />
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class ServerAudioPage implements OnInit, OnDestroy {
   private readonly gql = inject(Gql);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly panel = inject(Panel);
+  /** The easy mode's assistant is open. */
+  protected readonly assisting = signal(false);
+
+  protected async assisted(): Promise<void> {
+    this.assisting.set(false);
+    // It may have turned the extension on, even if it was not finished.
+    await this.load();
+  }
   private readonly enabledExtensions = inject(EnabledExtensions);
   private readonly i18n = inject(I18n);
 
@@ -362,6 +401,8 @@ export class ServerAudioPage implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     await this.load();
+    // Just switched on in Extensions.
+    if (this.route.snapshot.queryParamMap.has('setup')) this.assisting.set(true);
     // Follows what plays (and the device) while the page is open.
     this.poll = setInterval(() => void this.refresh(), 2000);
   }

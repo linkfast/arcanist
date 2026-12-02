@@ -50,6 +50,35 @@ public sealed class SetupTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_panel_shows_everything_unless_the_wizard_chose_easy()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/rest/v1/setup/complete", new SetupRequest(
+            new SetupDatabase(DatabaseProvider.Sqlite, null),
+            new SetupAdmin("admin", ArcanistFactory.Password, null),
+            [],
+            ShareAnonymousStatistics: false,
+            Language: null,
+            AcceptedTerms: Arcanist.Core.Legal.LegalService.CurrentVersion,
+            PanelMode: Core.Application.Server.PanelMode.Easy), ArcanistFactory.Json, Cancel);
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("EASY", await PanelModeAsync(client));
+
+        // Only what the panel shows: someone without MANAGE_SETTINGS cannot change it for everyone.
+        await _factory.CreateUserAsync("reader");
+        var reader = _factory.CreateClient((await _factory.LoginAsync("reader")).AccessToken);
+        var refused = await reader.PutAsJsonAsync("/rest/v1/settings/panel-mode", new { mode = "ADVANCED" }, Cancel);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+
+        var admin = _factory.CreateClient((await _factory.LoginAsync("admin")).AccessToken);
+        (await admin.PutAsJsonAsync("/rest/v1/settings/panel-mode", new { mode = "ADVANCED" }, Cancel)).EnsureSuccessStatusCode();
+        Assert.Equal("ADVANCED", await PanelModeAsync(client));
+    }
+
+    private static async Task<string?> PanelModeAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<JsonElement>("/rest/v1/server-info", ArcanistFactory.Json, Cancel)).GetProperty("panelMode").GetString();
+
+    [Fact]
     public async Task Servers_start_rating_with_a_single_star()
     {
         var client = _factory.CreateClient();
@@ -63,6 +92,8 @@ public sealed class SetupTests : IAsyncLifetime
         response.EnsureSuccessStatusCode();
         var info = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/rest/v1/server-info", ArcanistFactory.Json, TestContext.Current.CancellationToken);
         Assert.Equal("STAR", info.GetProperty("ratingMode").GetString());
+        // Without the wizard's choice, the panel keeps showing everything.
+        Assert.Equal("ADVANCED", info.GetProperty("panelMode").GetString());
     }
 
     [Fact]

@@ -27,6 +27,9 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ApiError, Permission, UserRole } from '../../core/api/rest';
 import { AuthService } from '../../core/auth/auth.service';
+import { Panel } from '../../core/server/panel-mode';
+import { AdvancedToggle } from '../../shared/advanced-toggle';
+import { UserWizard } from './user-wizard';
 import { Gql } from '../../core/graphql/gql.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
 import type {
@@ -108,6 +111,8 @@ interface UserForm {
     TranslatePipe,
     RelativeTimePipe,
     LibraryAccessEditor,
+    UserWizard,
+    AdvancedToggle,
   ],
   providers: [
     provideIcons({
@@ -125,6 +130,14 @@ interface UserForm {
 })
 export class UsersPage implements OnInit {
   protected readonly auth = inject(AuthService);
+  protected readonly panel = inject(Panel);
+  /** The easy mode's guided steps: adding someone (null) or changing them. */
+  protected readonly wizard = signal<{ user: User | null } | null>(null);
+
+  protected async closeWizard(): Promise<void> {
+    this.wizard.set(null);
+    await this.load();
+  }
   private readonly gql = inject(Gql);
   private readonly i18n = inject(I18n);
 
@@ -228,6 +241,10 @@ export class UsersPage implements OnInit {
   }
 
   protected openCreate(): void {
+    if (this.panel.simple()) {
+      this.wizard.set({ user: null });
+      return;
+    }
     this.openForm({
       id: null,
       userName: '',
@@ -242,6 +259,10 @@ export class UsersPage implements OnInit {
   }
 
   protected openEdit(user: User): void {
+    if (this.panel.simple()) {
+      this.wizard.set({ user });
+      return;
+    }
     this.openForm({
       id: user.id,
       userName: user.userName,

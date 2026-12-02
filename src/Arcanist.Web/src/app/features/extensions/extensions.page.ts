@@ -19,6 +19,9 @@ import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../core/api/rest';
 import { CloudOffDialog } from '../../shared/cloud-off-dialog';
 import { EnabledExtensions } from '../../core/extensions/enabled-extensions';
+import { Panel } from '../../core/server/panel-mode';
+import { AdvancedToggle } from '../../shared/advanced-toggle';
+import { ExtensionGuide, SETUP_PAGES, isExplained } from './extension-guide';
 import { Gql } from '../../core/graphql/gql.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
 import { HostHelp } from '../../shared/host-help';
@@ -80,6 +83,8 @@ interface PendingInstall {
     TranslatePipe,
     HostHelp,
     ExtensionSetupDialog,
+    ExtensionGuide,
+    AdvancedToggle,
   ],
   template: `
     <header class="mb-6">
@@ -174,7 +179,7 @@ interface PendingInstall {
                             >{{ 'extensions.list.managed' | t }}</span
                           >
                         }
-                        @if (extension.usesCore) {
+                        @if (!panel.simple() && extension.usesCore) {
                           <span
                             hlmBadge
                             variant="outline"
@@ -189,17 +194,23 @@ interface PendingInstall {
                           }}</span>
                         }
                       </p>
-                      @if (extension.builtIn) {
+                      @if (panel.simple() && explained(extension)) {
+                        <p class="text-sm text-muted-foreground">
+                          {{ 'easy.extension.about.' + extension.id + '.does' | t }}
+                        </p>
+                      } @else if (extension.builtIn) {
                         <p class="text-xs text-muted-foreground">
                           {{ 'extensions.descriptions.' + extension.id | t }}
                         </p>
                       } @else if (extension.description) {
                         <p class="text-xs text-muted-foreground">{{ extension.description }}</p>
                       }
-                      <p class="text-xs text-muted-foreground">
-                        {{ 'extensions.list.routes' | t }}:
-                        {{ [extension.basePath].concat(extension.routes).join(', ') }}
-                      </p>
+                      @if (!panel.simple()) {
+                        <p class="text-xs text-muted-foreground">
+                          {{ 'extensions.list.routes' | t }}:
+                          {{ [extension.basePath].concat(extension.routes).join(', ') }}
+                        </p>
+                      }
                       @if (extension.errorCode) {
                         <p class="text-xs text-destructive">
                           {{ i18n.error(extension.errorCode) }}
@@ -235,12 +246,14 @@ interface PendingInstall {
                   </li>
                 }
               </ul>
-              <app-package-dropzone
-                kind="extension"
-                [busy]="busy()"
-                (file)="pending.set({ kind: 'extension', file: $event, url: null })"
-                (urlChosen)="pending.set({ kind: 'extension', file: null, url: $event })"
-              />
+              @if (!panel.simple()) {
+                <app-package-dropzone
+                  kind="extension"
+                  [busy]="busy()"
+                  (file)="pending.set({ kind: 'extension', file: $event, url: null })"
+                  (urlChosen)="pending.set({ kind: 'extension', file: null, url: $event })"
+                />
+              }
             </div>
           </section>
         }
@@ -353,6 +366,22 @@ interface PendingInstall {
       }
     </div>
 
+    <app-advanced-toggle />
+
+    <!-- The easy mode says what switching one on or off means before doing it. -->
+    <hlm-dialog [state]="guiding() ? 'open' : 'closed'" (closed)="guiding() && keepAsIs()">
+      <hlm-dialog-content class="sm:max-w-lg" *brnDialogContent="let ctx">
+        @if (guiding(); as guide) {
+          <app-extension-guide
+            [extension]="guide.extension"
+            [enabling]="guide.enabled"
+            (confirmed)="confirmGuide()"
+            (cancelled)="keepAsIs()"
+          />
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
+
     <app-cloud-off-dialog
       [open]="confirmingCloudOff() !== null"
       (confirmed)="switchCloudOff()"
@@ -440,6 +469,26 @@ interface PendingInstall {
 })
 export class ExtensionsPage implements OnInit {
   protected readonly i18n = inject(I18n);
+  protected readonly panel = inject(Panel);
+  protected readonly explained = isExplained;
+  /** The switch waiting for its explanation to be accepted. */
+  protected readonly guiding = signal<{ extension: Extension; enabled: boolean } | null>(null);
+
+  protected async confirmGuide(): Promise<void> {
+    const guide = this.guiding();
+    this.guiding.set(null);
+    if (!guide) return;
+    await this.setEnabled(guide.extension, guide.enabled, true);
+    const page = guide.enabled ? SETUP_PAGES[guide.extension.id] : undefined;
+    // On, it goes straight to its assistant.
+    if (page && this.enabledExtensions.has(guide.extension.id))
+      await this.router.navigate([page], { queryParams: { setup: 1 } });
+  }
+
+  protected keepAsIs(): void {
+    this.guiding.set(null);
+    this.switchVersion.update((v) => v + 1);
+  }
   private readonly gql = inject(Gql);
   private readonly enabledExtensions = inject(EnabledExtensions);
   private readonly http = inject(HttpClient);
@@ -619,6 +668,10 @@ export class ExtensionsPage implements OnInit {
   ): Promise<void> {
     if (extension.id === 'ultimate-cloud' && !enabled && !confirmed) {
       this.confirmingCloudOff.set(extension);
+      return;
+    }
+    if (this.panel.simple() && !confirmed) {
+      this.guiding.set({ extension, enabled });
       return;
     }
     await this.run(async () => {

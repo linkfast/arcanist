@@ -305,6 +305,14 @@ export const TOURS: Record<string, Tour> = {
         },
       },
       {
+        target: '[data-tour="settings-panel-mode"]',
+        title: { es: 'Modo del panel', en: 'Panel mode' },
+        body: {
+          es: 'Fácil muestra lo esencial, con asistentes que explican cada cosa; lo demás aparece con «Mostrar opciones avanzadas», hasta recargar o cerrar sesión. Avanzado lo muestra todo.',
+          en: 'Easy shows the essentials, with guided steps that explain each thing; the rest appears with “Show advanced options”, until a reload or signing out. Advanced shows everything.',
+        },
+      },
+      {
         target: '[data-tour="section-privacy"]',
         title: { es: 'Privacidad y servicios', en: 'Privacy and services' },
         body: {

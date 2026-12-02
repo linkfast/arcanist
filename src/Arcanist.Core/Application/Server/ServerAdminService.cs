@@ -23,7 +23,8 @@ public sealed record ServerConfiguration(
     bool ShareAnonymousStatistics,
     string? FfmpegPath,
     Privacy Privacy,
-    bool RequireSecondFactor = false);
+    bool RequireSecondFactor = false,
+    PanelMode PanelMode = PanelMode.Advanced);
 
 /// <summary>The setup wizard's answers, run again on a server that is already set up. Libraries are added apart.</summary>
 /// <param name="Privacy">Applied first: what it leaves out stays off whatever the rest says.</param>
@@ -34,7 +35,8 @@ public sealed record ReconfigureServerInput(
     bool ShareAnonymousStatistics,
     string? FfmpegPath,
     SetPrivacyInput? Privacy = null,
-    bool? RequireSecondFactor = null);
+    bool? RequireSecondFactor = null,
+    PanelMode? PanelMode = null);
 
 /// <param name="RemoveAddons">Also the installed players and extensions (with their data) and the downloaded tools
 /// (ffmpeg, ultimate-audio).</param>
@@ -73,7 +75,8 @@ public sealed class ServerAdminService(
             await settings.GetAsync(SettingKeys.ShareAnonymousStatistics, false, cancellationToken),
             await settings.GetAsync<string?>(SettingKeys.FfmpegPath, null, cancellationToken),
             await services.GetRequiredService<PrivacySettings>().GetAsync(cancellationToken),
-            await services.GetRequiredService<Auth.SecondFactor.SecondFactorSettings>().RequiredAsync(cancellationToken));
+            await services.GetRequiredService<Auth.SecondFactor.SecondFactorSettings>().RequiredAsync(cancellationToken),
+            await services.GetRequiredService<PanelModeSettings>().GetAsync(cancellationToken));
     }
 
     /// <summary>The setup wizard's answers again: language, ratings, online services, anonymous statistics and ffmpeg.</summary>
@@ -86,6 +89,8 @@ public sealed class ServerAdminService(
             throw ArcanistException.Field("defaultLanguage", ErrorCodes.InvalidFormat);
         if (!Enum.IsDefined(input.RatingMode))
             throw ArcanistException.Field("ratingMode", ErrorCodes.InvalidFormat);
+        if (input.PanelMode is { } mode && !Enum.IsDefined(mode))
+            throw ArcanistException.Field("panelMode", ErrorCodes.InvalidFormat);
 
         await settings.SetAsync(SettingKeys.DefaultLanguage, language, cancellationToken);
         await ratings.SetAsync(input.RatingMode, cancellationToken);
@@ -100,6 +105,8 @@ public sealed class ServerAdminService(
         var secondFactor = services.GetRequiredService<Auth.SecondFactor.SecondFactorSettings>();
         if (input.RequireSecondFactor is { } required && secondFactor.Environment is null)
             await secondFactor.SetAsync(required, cancellationToken);
+        if (input.PanelMode is { } chosenMode)
+            await services.GetRequiredService<PanelModeSettings>().SetAsync(chosenMode, cancellationToken);
         WakeReporter();
         return await ConfigurationAsync(cancellationToken);
     }

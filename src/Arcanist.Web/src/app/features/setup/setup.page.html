@@ -12,17 +12,15 @@
         }
         <h1 hlmCardTitle class="text-xl">
           {{
-            (reconfigure && step() === 'welcome'
-              ? 'setup.reconfigure.title'
-              : 'setup.steps.' + step() + '.title'
-            ) | t
+            (reconfigure && step() === 'welcome' ? 'setup.reconfigure.title' : stepKey() + '.title')
+              | t
           }}
         </h1>
         <p hlmCardDescription>
           {{
             (reconfigure && step() === 'welcome'
               ? 'setup.reconfigure.description'
-              : 'setup.steps.' + step() + '.description'
+              : stepKey() + '.description'
             ) | t
           }}
         </p>
@@ -51,9 +49,11 @@
           }
 
           @case ('welcome') {
-            <p class="text-sm">
-              {{ (reconfigure ? 'setup.reconfigure.intro' : 'setup.welcome.intro') | t }}
-            </p>
+            @if (!easy() || reconfigure) {
+              <p class="text-sm">
+                {{ (reconfigure ? 'setup.reconfigure.intro' : 'setup.welcome.intro') | t }}
+              </p>
+            }
             <hlm-field>
               <span hlmFieldLabel>{{ 'setup.welcome.language' | t }}</span>
               <hlm-radio-group
@@ -70,6 +70,30 @@
                 >
               </hlm-radio-group>
             </hlm-field>
+            <div class="grid gap-2">
+              <span class="text-sm font-medium">{{ 'easy.setup.mode.title' | t }}</span>
+              <app-choices
+                [label]="'easy.setup.mode.title' | t"
+                [options]="modeChoices()"
+                [value]="panelMode()"
+                (chosen)="chooseMode($any($event))"
+              />
+            </div>
+            @if (easy() && !reconfigure) {
+              @if (terms(); as t) {
+                <app-legal-terms [terms]="t" />
+                <label class="flex items-start gap-3 text-sm">
+                  <hlm-checkbox
+                    class="mt-0.5"
+                    [checked]="termsAccepted"
+                    (checkedChange)="termsAccepted = $event; persist()"
+                  />
+                  <span>{{ t.accept }}</span>
+                </label>
+              } @else {
+                <div class="flex justify-center py-4"><hlm-spinner /></div>
+              }
+            }
             @if (!reconfigure) {
               <div class="grid gap-2 rounded-lg border p-3 text-sm">
                 <p class="font-medium">{{ 'setup.restore.offerTitle' | t }}</p>
@@ -243,62 +267,23 @@
                 />
               </hlm-field>
             </div>
-            <app-require-second-factor class="mt-4 block" [(value)]="requireSecondFactor" />
+            @if (!easy()) {
+              <app-require-second-factor class="mt-4 block" [(value)]="requireSecondFactor" />
+            }
           }
 
           @case ('import') {
-            <div class="grid gap-3 sm:grid-cols-3">
-              @for (kind of importKinds; track kind) {
-                <button
-                  type="button"
-                  class="flex h-full min-h-36 flex-col items-start gap-2 rounded-lg border p-4 text-left text-sm transition-colors hover:bg-accent"
-                  [class.border-primary]="migrateFrom === kind"
-                  [class.bg-accent]="migrateFrom === kind"
-                  [attr.aria-pressed]="migrateFrom === kind"
-                  (click)="openImport(kind)"
-                >
-                  <ng-icon [name]="importIcons[kind]" size="22" class="text-muted-foreground" />
-                  <span class="font-medium">{{ 'setup.import.kinds.' + kind + '.name' | t }}</span>
-                  <span class="text-xs text-muted-foreground">{{
-                    'setup.import.kinds.' + kind + '.help' | t
-                  }}</span>
-                  @if (migrateFrom === kind) {
-                    <span hlmBadge class="mt-auto gap-1"
-                      ><ng-icon name="lucideCheck" />{{ 'setup.import.chosen' | t }}</span
-                    >
-                  }
-                </button>
-              }
-            </div>
-            <div
-              class="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3 text-sm"
-            >
-              @if (migrateFrom !== 'none') {
-                <span class="min-w-0 break-words">{{ importSummary() }}</span>
-                <span class="flex gap-1">
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    (click)="openImport(migrateFrom)"
-                  >
-                    {{ 'common.edit' | t }}
-                  </button>
-                  <button hlmBtn variant="ghost" size="sm" type="button" (click)="clearImport()">
-                    {{ 'setup.import.clear' | t }}
-                  </button>
-                </span>
-              } @else {
-                <span class="text-muted-foreground">{{ 'setup.import.noneHelp' | t }}</span>
-              }
-            </div>
-            <p class="text-xs text-muted-foreground">
-              {{ (reconfigure ? 'setup.import.continuesAgain' : 'setup.import.blocks') | t }}
-            </p>
+            <ng-container *ngTemplateOutlet="importCards" />
           }
 
           @case ('libraries') {
+            @if (easy()) {
+              <div class="grid gap-3">
+                <span class="text-sm font-medium">{{ 'easy.setup.fromOther' | t }}</span>
+                <ng-container *ngTemplateOutlet="importCards" />
+              </div>
+              <span class="text-sm font-medium">{{ 'easy.setup.folders' | t }}</span>
+            }
             @if (existingLibraries().length > 0) {
               <div class="grid gap-2">
                 <span class="text-sm font-medium">{{ 'setup.libraries.current' | t }}</span>
@@ -609,12 +594,21 @@
           }
 
           @case ('users') {
-            <app-setup-users
-              [draft]="extras"
-              [adminName]="reconfigure ? null : userName.trim()"
-              [existing]="existingUsers().concat(importedUsers())"
-              [restricted]="restrictedLibraries()"
-            />
+            @if (easy()) {
+              <app-setup-family
+                [draft]="extras"
+                [adminName]="reconfigure ? '' : userName.trim()"
+                [existing]="existingUsers().concat(importedUsers())"
+                [restricted]="restrictedLibraries()"
+              />
+            } @else {
+              <app-setup-users
+                [draft]="extras"
+                [adminName]="reconfigure ? null : userName.trim()"
+                [existing]="existingUsers().concat(importedUsers())"
+                [restricted]="restrictedLibraries()"
+              />
+            }
           }
 
           @case ('p2p') {
@@ -630,139 +624,269 @@
           }
 
           @case ('review') {
-            <dl class="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
-              @if (!reconfigure) {
-                <dt class="text-muted-foreground">{{ 'setup.review.database' | t }}</dt>
+            @if (easy()) {
+              <dl class="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+                @if (!reconfigure) {
+                  <dt class="text-muted-foreground">{{ 'setup.review.admin' | t }}</dt>
+                  <dd class="flex items-center justify-between gap-2">
+                    <span>{{ userName }}</span>
+                    <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('admin')">
+                      {{ 'common.edit' | t }}
+                    </button>
+                  </dd>
+                }
+                <dt class="text-muted-foreground">{{ 'easy.setup.review.music' | t }}</dt>
                 <dd class="flex items-center justify-between gap-2">
-                  <span>{{
-                    status()?.database?.lockedByEnvironment
-                      ? ('setup.database.locked' | t)
-                      : provider === 'SQLITE'
-                        ? 'SQLite'
-                        : 'PostgreSQL'
-                  }}</span>
-                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('database')">
+                  <span class="min-w-0 break-words">
+                    {{ librarySummary() || ('setup.review.noLibraries' | t) }}
+                    @if (migrateFrom !== 'none') {
+                      <span class="block text-xs text-muted-foreground">{{ importSummary() }}</span>
+                    }
+                  </span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('libraries')">
                     {{ 'common.edit' | t }}
                   </button>
                 </dd>
-                <dt class="text-muted-foreground">{{ 'setup.review.admin' | t }}</dt>
+                <dt class="text-muted-foreground">{{ 'easy.setup.review.people' | t }}</dt>
                 <dd class="flex items-center justify-between gap-2">
-                  <span>{{ userName }}</span>
-                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('admin')">
+                  <span>{{ peopleSummary() || ('easy.setup.review.onlyYou' | t) }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('users')">
                     {{ 'common.edit' | t }}
                   </button>
                 </dd>
-                <dt class="text-muted-foreground">{{ 'setup.review.secondFactor' | t }}</dt>
-                <dd class="flex items-center justify-between gap-2">
-                  <span>{{
-                    (requireSecondFactor
-                      ? 'setup.review.secondFactorOn'
-                      : 'setup.review.secondFactorOff'
+              </dl>
+
+              <div class="grid gap-3 rounded-lg border p-3">
+                <p class="text-sm font-medium">{{ 'easy.setup.review.privacy' | t }}</p>
+                <app-privacy-level
+                  [value]="{ noTelemetry: noTelemetry, externalServices: externalServices }"
+                  (changed)="setPrivacy($event)"
+                />
+                <p class="text-xs text-muted-foreground">
+                  {{
+                    (shareStatistics === 'yes' && !statisticsForced()
+                      ? 'easy.setup.review.statisticsOn'
+                      : 'easy.setup.review.statisticsOff'
                     ) | t
-                  }}</span>
-                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('admin')">
-                    {{ 'common.edit' | t }}
-                  </button>
-                </dd>
-                <dt class="text-muted-foreground">{{ 'setup.review.import' | t }}</dt>
-                <dd class="flex items-center justify-between gap-2">
-                  <span>{{ importSummary() }}</span>
-                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('import')">
-                    {{ 'common.edit' | t }}
-                  </button>
-                </dd>
-              }
-              <dt class="text-muted-foreground">{{ 'setup.review.libraries' | t }}</dt>
-              <dd class="flex items-start justify-between gap-2">
-                <ul class="grid gap-1">
-                  @for (existing of existingLibraries(); track $index) {
-                    <li class="text-muted-foreground">
-                      {{ existing.name }} · {{ 'setup.review.existing' | t }}
-                    </li>
+                  }}
+                  {{
+                    enabledOnlineServices()
+                      ? ('easy.setup.review.onlineOn' | t: { services: enabledOnlineServices() })
+                      : ('easy.setup.review.onlineOff' | t)
+                  }}
+                </p>
+              </div>
+
+              @if (!reconfigure) {
+                <div class="grid gap-3 rounded-lg border p-3 text-sm">
+                  <p class="font-medium">{{ 'easy.setup.review.ready' | t }}</p>
+                  <label class="flex items-start justify-between gap-3">
+                    <span class="grid gap-0.5">
+                      <span>{{ 'setup.ultimate.discovery.name' | t }}</span>
+                      <span class="text-xs text-muted-foreground">{{
+                        'setup.ultimate.discovery.help' | t
+                      }}</span>
+                    </span>
+                    <hlm-switch
+                      [checked]="extras.extensions.dlna"
+                      (checkedChange)="extras.extensions.dlna = $event"
+                      [aria-label]="'setup.ultimate.discovery.name' | t"
+                    />
+                  </label>
+                  <label class="flex items-start justify-between gap-3">
+                    <span class="grid gap-0.5">
+                      <span>{{ 'setup.addons.extensions.ai.name' | t }}</span>
+                      <span class="text-xs text-muted-foreground">{{
+                        'setup.addons.extensions.ai.help' | t
+                      }}</span>
+                    </span>
+                    <hlm-switch
+                      [checked]="extras.extensions.ai"
+                      (checkedChange)="extras.extensions.ai = $event"
+                      [aria-label]="'setup.addons.extensions.ai.name' | t"
+                    />
+                  </label>
+                  @if (needsFfmpeg()) {
+                    <label class="flex items-start justify-between gap-3">
+                      <span class="grid gap-0.5">
+                        <span>{{ 'easy.setup.review.ffmpeg' | t }}</span>
+                        <span class="text-xs text-muted-foreground">{{
+                          'easy.setup.review.ffmpegHelp' | t
+                        }}</span>
+                      </span>
+                      <hlm-switch
+                        [checked]="downloadFfmpegOnFinish"
+                        (checkedChange)="downloadFfmpegOnFinish = $event"
+                        [aria-label]="'easy.setup.review.ffmpeg' | t"
+                      />
+                    </label>
                   }
-                  @for (library of libraries(); track $index) {
-                    @if (library.folders.length) {
+                  <ul class="grid list-disc gap-1 pl-5 text-muted-foreground">
+                    <li>{{ 'easy.setup.review.database' | t }}</li>
+                    <li>{{ 'easy.setup.review.ratings' | t }}</li>
+                    @if (ffmpegDetected() && !needsFfmpeg()) {
                       <li>
-                        {{ library.name }} ·
-                        {{ 'setup.review.folders' | t: { count: library.folders.length } }}
+                        {{
+                          (ffmpegDetected()!.available
+                            ? 'easy.setup.review.ffmpegFound'
+                            : 'easy.setup.review.ffmpegNone'
+                          ) | t
+                        }}
                       </li>
                     }
-                  }
-                  @if (existingLibraries().length === 0 && newLibraryCount() === 0) {
-                    <li class="text-muted-foreground">{{ 'setup.review.noLibraries' | t }}</li>
-                  }
-                </ul>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('libraries')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">ffmpeg</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span class="min-w-0 break-all">{{
-                  ffmpegPath.trim() ||
-                    (ffmpegDetected()?.available
-                      ? ffmpegDetected()?.path
-                      : ('setup.review.ffmpegLater' | t))
-                }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('media')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.review.ratings' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{
-                  'setup.ratings.' + (ratingMode === 'STARS' ? 'stars' : 'star') | t
-                }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('ratings')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.privacy.online' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{ enabledOnlineServices() || ('setup.review.noOnlineServices' | t) }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('privacy')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.review.statistics' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{ (shareStatistics === 'yes' ? 'common.yes' : 'common.no') | t }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('privacy')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.review.privacy' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{ privacySummary() || ('setup.review.privacyDefault' | t) }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('privacy')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.review.users' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{ usersSummary() || ('setup.review.noUsers' | t) }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('users')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.review.p2p' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{ (extras.p2pEnabled ? 'setup.review.on' : 'setup.review.off') | t }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('p2p')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-              <dt class="text-muted-foreground">{{ 'setup.review.addons' | t }}</dt>
-              <dd class="flex items-center justify-between gap-2">
-                <span>{{ addonsSummary() || ('setup.review.noAddons' | t) }}</span>
-                <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('addons')">
-                  {{ 'common.edit' | t }}
-                </button>
-              </dd>
-            </dl>
-            <p class="text-sm text-muted-foreground">
-              {{ (reconfigure ? 'setup.reconfigure.afterwards' : 'setup.review.afterwards') | t }}
-            </p>
+                    <li>{{ 'easy.setup.review.p2p' | t }}</li>
+                  </ul>
+                </div>
+                <p class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  {{ 'easy.setup.review.secondFactor' | t }}
+                </p>
+              }
+              <p class="text-sm text-muted-foreground">{{ 'easy.setup.review.later' | t }}</p>
+            } @else {
+              <dl class="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+                @if (!reconfigure) {
+                  <dt class="text-muted-foreground">{{ 'setup.review.database' | t }}</dt>
+                  <dd class="flex items-center justify-between gap-2">
+                    <span>{{
+                      status()?.database?.lockedByEnvironment
+                        ? ('setup.database.locked' | t)
+                        : provider === 'SQLITE'
+                          ? 'SQLite'
+                          : 'PostgreSQL'
+                    }}</span>
+                    <button
+                      hlmBtn
+                      variant="link"
+                      size="sm"
+                      type="button"
+                      (click)="goTo('database')"
+                    >
+                      {{ 'common.edit' | t }}
+                    </button>
+                  </dd>
+                  <dt class="text-muted-foreground">{{ 'setup.review.admin' | t }}</dt>
+                  <dd class="flex items-center justify-between gap-2">
+                    <span>{{ userName }}</span>
+                    <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('admin')">
+                      {{ 'common.edit' | t }}
+                    </button>
+                  </dd>
+                  <dt class="text-muted-foreground">{{ 'setup.review.secondFactor' | t }}</dt>
+                  <dd class="flex items-center justify-between gap-2">
+                    <span>{{
+                      (requireSecondFactor
+                        ? 'setup.review.secondFactorOn'
+                        : 'setup.review.secondFactorOff'
+                      ) | t
+                    }}</span>
+                    <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('admin')">
+                      {{ 'common.edit' | t }}
+                    </button>
+                  </dd>
+                  <dt class="text-muted-foreground">{{ 'setup.review.import' | t }}</dt>
+                  <dd class="flex items-center justify-between gap-2">
+                    <span>{{ importSummary() }}</span>
+                    <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('import')">
+                      {{ 'common.edit' | t }}
+                    </button>
+                  </dd>
+                }
+                <dt class="text-muted-foreground">{{ 'setup.review.libraries' | t }}</dt>
+                <dd class="flex items-start justify-between gap-2">
+                  <ul class="grid gap-1">
+                    @for (existing of existingLibraries(); track $index) {
+                      <li class="text-muted-foreground">
+                        {{ existing.name }} · {{ 'setup.review.existing' | t }}
+                      </li>
+                    }
+                    @for (library of libraries(); track $index) {
+                      @if (library.folders.length) {
+                        <li>
+                          {{ library.name }} ·
+                          {{ 'setup.review.folders' | t: { count: library.folders.length } }}
+                        </li>
+                      }
+                    }
+                    @if (existingLibraries().length === 0 && newLibraryCount() === 0) {
+                      <li class="text-muted-foreground">{{ 'setup.review.noLibraries' | t }}</li>
+                    }
+                  </ul>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('libraries')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">ffmpeg</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span class="min-w-0 break-all">{{
+                    ffmpegPath.trim() ||
+                      (ffmpegDetected()?.available
+                        ? ffmpegDetected()?.path
+                        : ('setup.review.ffmpegLater' | t))
+                  }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('media')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.review.ratings' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{
+                    'setup.ratings.' + (ratingMode === 'STARS' ? 'stars' : 'star') | t
+                  }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('ratings')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.privacy.online' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{
+                    enabledOnlineServices() || ('setup.review.noOnlineServices' | t)
+                  }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('privacy')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.review.statistics' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{ (shareStatistics === 'yes' ? 'common.yes' : 'common.no') | t }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('privacy')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.review.privacy' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{ privacySummary() || ('setup.review.privacyDefault' | t) }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('privacy')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.review.users' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{ usersSummary() || ('setup.review.noUsers' | t) }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('users')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.review.p2p' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{
+                    (extras.p2pEnabled ? 'setup.review.on' : 'setup.review.off') | t
+                  }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('p2p')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+                <dt class="text-muted-foreground">{{ 'setup.review.addons' | t }}</dt>
+                <dd class="flex items-center justify-between gap-2">
+                  <span>{{ addonsSummary() || ('setup.review.noAddons' | t) }}</span>
+                  <button hlmBtn variant="link" size="sm" type="button" (click)="goTo('addons')">
+                    {{ 'common.edit' | t }}
+                  </button>
+                </dd>
+              </dl>
+              <p class="text-sm text-muted-foreground">
+                {{ (reconfigure ? 'setup.reconfigure.afterwards' : 'setup.review.afterwards') | t }}
+              </p>
+            }
           }
 
           @case ('progress') {
@@ -991,7 +1115,7 @@
               >
                 @for (each of steps(); track each; let index = $index) {
                   <option hlmNativeSelectOption [value]="each" [selected]="each === step()">
-                    {{ index + 1 }}. {{ 'setup.steps.' + each + '.title' | t }}
+                    {{ index + 1 }}. {{ stepKey(each) + '.title' | t }}
                   </option>
                 }
               </hlm-native-select>
@@ -1148,3 +1272,51 @@
     }
   </hlm-dialog-content>
 </hlm-dialog>
+
+<ng-template #importCards>
+  <div class="grid gap-3 sm:grid-cols-3">
+    @for (kind of importKinds; track kind) {
+      <button
+        type="button"
+        class="flex h-full min-h-36 flex-col items-start gap-2 rounded-lg border p-4 text-left text-sm transition-colors hover:bg-accent"
+        [class.border-primary]="migrateFrom === kind"
+        [class.bg-accent]="migrateFrom === kind"
+        [attr.aria-pressed]="migrateFrom === kind"
+        (click)="openImport(kind)"
+      >
+        <ng-icon [name]="importIcons[kind]" size="22" class="text-muted-foreground" />
+        <span class="font-medium">{{ 'setup.import.kinds.' + kind + '.name' | t }}</span>
+        <span class="text-xs text-muted-foreground">{{
+          'setup.import.kinds.' + kind + '.help' | t
+        }}</span>
+        @if (migrateFrom === kind) {
+          <span hlmBadge class="mt-auto gap-1"
+            ><ng-icon name="lucideCheck" />{{ 'setup.import.chosen' | t }}</span
+          >
+        }
+      </button>
+    }
+  </div>
+  @if (!easy() || migrateFrom !== 'none') {
+    <div
+      class="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3 text-sm"
+    >
+      @if (migrateFrom !== 'none') {
+        <span class="min-w-0 break-words">{{ importSummary() }}</span>
+        <span class="flex gap-1">
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="openImport(migrateFrom)">
+            {{ 'common.edit' | t }}
+          </button>
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="clearImport()">
+            {{ 'setup.import.clear' | t }}
+          </button>
+        </span>
+      } @else {
+        <span class="text-muted-foreground">{{ 'setup.import.noneHelp' | t }}</span>
+      }
+    </div>
+    <p class="text-xs text-muted-foreground">
+      {{ (reconfigure ? 'setup.import.continuesAgain' : 'setup.import.blocks') | t }}
+    </p>
+  }
+</ng-template>

@@ -27,6 +27,7 @@ public sealed class ServerOptions
 /// <param name="Features">Parts of the API this version has, for clients that also talk to older servers.</param>
 /// <param name="Edition">What the server is: open source only, with closed source parts (Standard), or with Ultimate Cloud unlocked.</param>
 /// <param name="OpenSourceOnly">The 100% open source mode is on: closed source components neither install nor run.</param>
+/// <param name="PanelMode">How much the admin panel shows: EASY hides advanced pages and options until asked for. It never changes what anyone may do.</param>
 public sealed record ServerInfo(
     string Name,
     string Version,
@@ -40,7 +41,8 @@ public sealed record ServerInfo(
     IReadOnlyList<ApiFeature> Features,
     Ai.TrackAnalysisProgress? TrackAnalysis,
     ServerEdition Edition = ServerEdition.OpenSource,
-    bool OpenSourceOnly = false);
+    bool OpenSourceOnly = false,
+    PanelMode PanelMode = PanelMode.Advanced);
 
 /// <summary>A part of the API that clients may need to know a server has (older versions lack it).</summary>
 public enum ApiFeature
@@ -273,6 +275,7 @@ public sealed class ServerInfoService(
     Core.Media.FfmpegLocator ffmpeg,
     Core.Media.Transcoder transcoder,
     Listening.RatingSettings ratings,
+    PanelModeSettings panelMode,
     Core.Extensions.ExtensionHost extensions,
     Core.Ai.AiMonitor ai,
     EditionResolver edition,
@@ -304,7 +307,8 @@ public sealed class ServerInfoService(
             && (f != ApiFeature.LyricsTranslation || lyricsLanguages.TranslationLanguages.Count > 0)).ToList(),
         AnalysisOn ? ai.Current.Progress with { AnalysisVersion = Core.Analysis.DjAudioAnalyzer.Version } : null,
         edition.Current,
-        extensions.OpenSourceOnly);
+        extensions.OpenSourceOnly,
+        panelMode.Current);
 
     private bool AnalysisOn => extensions.IsEnabled(Core.Extensions.Ai.AiExtension.Id) && Core.Analysis.DjAudioAnalyzer.IsAvailable;
 }

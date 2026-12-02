@@ -205,6 +205,23 @@
   </div>
 }
 
+<app-advanced-toggle class="mt-4" />
+
+<!-- The same, guided (the easy mode) -->
+<hlm-dialog [state]="wizard() ? 'open' : 'closed'" (closed)="wizard() && closeWizard()">
+  <hlm-dialog-content *brnDialogContent="let ctx" class="sm:max-w-xl">
+    @if (wizard(); as open) {
+      <app-user-wizard
+        [user]="open.user"
+        [users]="users() ?? []"
+        [libraries]="accessLibraries()"
+        (saved)="closeWizard()"
+        (cancelled)="closeWizard()"
+      />
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
 <!-- A user: their account, what they may do and their libraries, also to create one -->
 <hlm-dialog [state]="form() ? 'open' : 'closed'" (closed)="form.set(null)">
   <hlm-dialog-content *brnDialogContent="let ctx" class="sm:max-w-xl">

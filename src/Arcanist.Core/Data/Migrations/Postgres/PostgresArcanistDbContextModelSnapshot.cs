@@ -1336,6 +1336,9 @@ namespace Arcanist.Core.Data.Migrations.Postgres
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<bool>("IncludeVideos")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastRunAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3264,6 +3267,9 @@ namespace Arcanist.Core.Data.Migrations.Postgres
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("VideoId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");

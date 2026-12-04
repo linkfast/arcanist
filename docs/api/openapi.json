@@ -2460,6 +2460,40 @@
         }
       }
     },
+    "/rest/v1/me/uploads/ultimate-cloud/videos": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Sends music videos of this server (at most 100) to the user\u0027s own Ultimate Cloud, in the background; their progress is in myUploads. Needs the DOWNLOAD permission, and for a library another server shares, its permission to download. Servers with MY_CLOUD_VIDEO_UPLOADS.",
+        "operationId": "UploadVideosToMyCloud",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadVideosToMyCloudInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyUpload"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rest/v1/tracks/{trackId}/analysis": {
       "get": {
         "tags": [
@@ -15474,7 +15508,8 @@
           "INVITATIONS",
           "LYRICS_READINGS",
           "LYRICS_TRANSLATION",
-          "TRACK_UPLOADER"
+          "TRACK_UPLOADER",
+          "MY_CLOUD_VIDEO_UPLOADS"
         ]
       },
       "AppPassword": {
@@ -22435,6 +22470,10 @@
             "items": {
               "$ref": "#/components/schemas/CloudSyncFailure"
             }
+          },
+          "includeVideos": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -25045,13 +25084,21 @@
               "null",
               "string"
             ]
+          },
+          "videoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
       "MyUploadKind": {
         "enum": [
           "LIBRARY",
-          "ULTIMATE_CLOUD"
+          "ULTIMATE_CLOUD",
+          "ULTIMATE_CLOUD_VIDEO"
         ]
       },
       "MyUploadPage": {
@@ -28996,6 +29043,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "includeVideos": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -32886,6 +32939,10 @@
           },
           "extensionId": {
             "type": "string"
+          },
+          "videos": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -33631,6 +33688,21 @@
         "type": "object",
         "properties": {
           "trackIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "UploadVideosToMyCloudInput": {
+        "required": [
+          "videoIds"
+        ],
+        "type": "object",
+        "properties": {
+          "videoIds": {
             "type": "array",
             "items": {
               "type": "string",

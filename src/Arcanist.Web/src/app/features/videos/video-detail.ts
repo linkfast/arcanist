@@ -24,6 +24,7 @@ import type {
   AiTrackSearchQuery as SearchResult,
   MusicVideoLyricsQuery as LyricsResult,
   MusicVideoQuery,
+  UploadVideosToMyCloudMutation as UploadResult,
   VideoAudioMode,
 } from '../../graphql/generated/graphql';
 import {
@@ -31,6 +32,9 @@ import {
   DeleteMusicVideoMutation,
   LinkMusicVideoMutation,
   MusicVideoLyricsQuery,
+  MyCloudVideoSupportQuery,
+  MyCloudVideoUploadsQuery,
+  UploadVideosToMyCloudMutation,
   MusicVideoQuery as VideoQuery,
   RealignMusicVideoMutation,
   SetMusicVideoLiveMutation,
@@ -40,6 +44,7 @@ import { DurationPipe } from '../../shared/format';
 import { VideoTimeline } from './video-timeline';
 
 type Video = MusicVideoQuery['musicVideo'];
+type CloudUpload = UploadResult['uploadVideosToMyCloud'][number];
 type Song = SearchResult['tracks']['items'][number];
 
 /**
@@ -201,6 +206,29 @@ type Song = SearchResult['tracks']['items'][number];
           </dd>
         </dl>
 
+        @if (canSendToCloud()) {
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <button
+              hlmBtn
+              size="sm"
+              variant="outline"
+              type="button"
+              [disabled]="sending()"
+              (click)="sendToMyCloud()"
+            >
+              {{ 'videos.cloud.send' | t }}
+            </button>
+            @if (cloudUpload(); as upload) {
+              <span hlmBadge [variant]="upload.status === 'FAILED' ? 'destructive' : 'secondary'">
+                {{ 'videos.cloud.status.' + upload.status | t }}
+              </span>
+              @if (upload.errorCode) {
+                <span class="text-xs text-destructive">{{ cloudError(upload.errorCode) }}</span>
+              }
+            }
+          </div>
+        }
+
         @if (v.canManage) {
           <div class="grid gap-3 rounded-lg border p-3">
             <label class="flex items-center gap-2 text-sm">
@@ -297,6 +325,16 @@ export class VideoDetail implements OnInit, OnDestroy {
 
   protected readonly canDelete = computed(() => this.auth.can('DELETE_TRACKS'));
 
+  /** The server sends videos to Ultimate Cloud (Ultimate Cloud Plus) and the user may download. */
+  protected readonly canSendToCloud = signal(false);
+  /** The user's latest upload of this video to their own Ultimate Cloud. */
+  protected readonly cloudUpload = signal<CloudUpload | null>(null);
+  protected readonly sending = computed(() => {
+    const status = this.cloudUpload()?.status;
+    return status === 'QUEUED' || status === 'UPLOADING';
+  });
+  private cloudPoll: ReturnType<typeof setTimeout> | null = null;
+
   /** Its lyrics on its own timeline (servers with VIDEO_LYRICS), read again while their timing is worked out. */
   protected readonly lyrics = signal<LyricsResult['musicVideoLyrics'] | null>(null);
   protected readonly showLyrics = signal(true);
@@ -323,11 +361,46 @@ export class VideoDetail implements OnInit, OnDestroy {
     await this.load();
     const v = this.video();
     if (v) this.audio.set(v.sync === 'READY' ? v.audioMode : 'VIDEO');
+    await this.loadCloudSupport();
+  }
+
+  private async loadCloudSupport(): Promise<void> {
+    if (!this.auth.can('DOWNLOAD')) return;
+    const info = (await this.gql.query(MyCloudVideoSupportQuery)).serverInfo;
+    if (!info.features.includes('MY_CLOUD_VIDEO_UPLOADS')) return;
+    this.canSendToCloud.set(true);
+    await this.loadCloudUpload();
+  }
+
+  /** Read again every few seconds while it is on its way. */
+  private async loadCloudUpload(): Promise<void> {
+    if (this.cloudPoll) clearTimeout(this.cloudPoll);
+    this.cloudPoll = null;
+    const items = (await this.gql.query(MyCloudVideoUploadsQuery)).myUploads.items;
+    this.cloudUpload.set(items.find((u) => u.videoId === this.videoId()) ?? null);
+    if (this.sending()) this.cloudPoll = setTimeout(() => void this.loadCloudUpload(), 4000);
+  }
+
+  protected async sendToMyCloud(): Promise<void> {
+    try {
+      const result = await this.gql.mutate(UploadVideosToMyCloudMutation, {
+        input: { videoIds: [this.videoId()] },
+      });
+      this.cloudUpload.set(result.uploadVideosToMyCloud[0] ?? null);
+      await this.loadCloudUpload();
+    } catch (error) {
+      toast.error(this.i18n.error(ApiError.from(error).code));
+    }
+  }
+
+  protected cloudError(code: string): string {
+    return this.i18n.error(code);
   }
 
   ngOnDestroy(): void {
     this.stopPolling();
     if (this.lyricsPoll) clearTimeout(this.lyricsPoll);
+    if (this.cloudPoll) clearTimeout(this.cloudPoll);
   }
 
   private async loadLyrics(tries = 0): Promise<void> {

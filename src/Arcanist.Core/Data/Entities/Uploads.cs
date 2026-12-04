@@ -28,12 +28,16 @@ public sealed class UserUpload : Entity
     /// <summary>The copy uploaded to Ultimate Cloud (a <see cref="MediaFile"/>).</summary>
     public Guid? FileId { get; set; }
 
+    /// <summary>The music video uploaded to Ultimate Cloud (a <see cref="MusicVideo"/>).</summary>
+    public Guid? VideoId { get; set; }
+
     /// <summary>Arcanist's hash of the audio: finds the song once the library is scanned.</summary>
     public string? ContentHash { get; set; }
 
     /// <summary>Where it went, relative to the library's folder.</summary>
     public string? Path { get; set; }
 
+    /// <summary>What it is in Ultimate Cloud: the track, or the video.</summary>
     public string? CloudTrackId { get; set; }
 
     /// <summary>The extension that brought the file (its id, such as <c>youtube</c>); null when the user sent it.</summary>
@@ -56,6 +60,9 @@ public enum UserUploadKind
 
     /// <summary>A song of the catalog into the user's own Ultimate Cloud library.</summary>
     UltimateCloud,
+
+    /// <summary>A music video into the user's own Ultimate Cloud.</summary>
+    UltimateCloudVideo,
 }
 
 public enum UserUploadStatus

@@ -29,6 +29,8 @@ public static class UltimateCloudServiceCollectionExtensions
         services.AddSingleton<Extensibility.IMusicLibraries, Extensions.Sdk.CoreMusicLibraries>();
         services.AddSingleton<Extensibility.ICloudSyncStore, Extensions.Sdk.CoreCloudSyncStore>();
         services.AddSingleton<Extensibility.IMyCloudUploadQueue, Extensions.Sdk.CoreMyCloudUploadQueue>();
+        services.AddSingleton<Extensibility.IMyCloudVideoUploadQueue, Extensions.Sdk.CoreMyCloudVideoUploadQueue>();
+        services.AddSingleton<Extensibility.IMusicVideos, Extensions.Sdk.CoreMusicVideos>();
         services.AddSingleton<Extensibility.ICloudDropUploads, Extensions.Sdk.CoreCloudDropUploads>();
         services.AddSingleton<Extensibility.IP2PDevices, Extensions.Sdk.CoreP2PDevices>();
         services.AddSingleton<UltimateCloudReporter>();

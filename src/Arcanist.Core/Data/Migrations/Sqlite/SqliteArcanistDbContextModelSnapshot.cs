@@ -1331,6 +1331,9 @@ namespace Arcanist.Core.Data.Migrations.Sqlite
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IncludeVideos")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("LastRunAt")
                         .HasColumnType("TEXT");
 
@@ -3259,6 +3262,9 @@ namespace Arcanist.Core.Data.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("VideoId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

@@ -91,7 +91,14 @@ public enum CloudPairingState
 /// <summary>How a library syncs.</summary>
 /// <param name="AccountUserId">Whose account: an administrator's own; the server's when null.</param>
 /// <param name="DownloadFolderId">The library folder downloads go to; its first when null.</param>
-public sealed record CloudLibrarySync(Guid LibraryId, CloudSyncDirection Mode, Guid? AccountUserId, Guid? DownloadFolderId, bool Requested, DateTime? LastRunAt);
+public sealed record CloudLibrarySync(Guid LibraryId, CloudSyncDirection Mode, Guid? AccountUserId, Guid? DownloadFolderId, bool Requested, DateTime? LastRunAt)
+{
+    /// <summary>
+    /// Uploading also copies the library's music videos (an extension that provides <see cref="ICloudVideoUploadProvider"/>
+    /// does it). Not a constructor parameter: extensions built before it keep working.
+    /// </summary>
+    public bool IncludeVideos { get; init; }
+}
 
 /// <summary>A song of a library and the account's track it is (or why not yet).</summary>
 /// <param name="ContentHash">The library's audio hash; null for a track only downloaded from the account so far.</param>
@@ -187,6 +194,40 @@ public interface IMyCloudUploadQueue
 public interface IMyCloudUploadProvider
 {
     /// <summary>Songs were queued.</summary>
+    void Wake();
+}
+
+// —— Music videos going to Ultimate Cloud ——
+
+/// <summary>A music video a user asked to send to their own Ultimate Cloud.</summary>
+public sealed record MyCloudVideoUpload(Guid Id, Guid UserId, Guid VideoId, string Name);
+
+/// <summary>
+/// The server's queue of music videos users send to their own Ultimate Cloud (their history of uploads). Apart from
+/// the songs' (<see cref="IMyCloudUploadQueue"/>), so that an extension built before it never takes a video.
+/// </summary>
+public interface IMyCloudVideoUploadQueue
+{
+    /// <summary>Those a restart interrupted go back to the queue.</summary>
+    Task RequeueInterruptedAsync(CancellationToken cancellationToken);
+
+    /// <summary>The oldest waiting, if any.</summary>
+    Task<MyCloudVideoUpload?> NextAsync(CancellationToken cancellationToken);
+
+    /// <param name="cloudVideoId">The video's id in the account, once there.</param>
+    Task SetAsync(Guid uploadId, MyCloudUploadState state, string? errorCode, string? cloudVideoId, CancellationToken cancellationToken);
+
+    /// <summary>Fails what a user still has waiting (their account takes nothing more for now).</summary>
+    Task FailQueuedAsync(Guid userId, string errorCode, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Sends music videos to Ultimate Cloud: registered by an extension, it makes the server offer copying them with a
+/// library's sync (<see cref="CloudLibrarySync.IncludeVideos"/>) and one by one (<c>uploadVideosToMyCloud</c>).
+/// </summary>
+public interface ICloudVideoUploadProvider
+{
+    /// <summary>Videos were queued.</summary>
     void Wake();
 }
 

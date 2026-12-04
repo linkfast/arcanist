@@ -2504,7 +2504,9 @@ export const es: Dictionary = {
       matching: 'Comparando…',
       uploading: 'Subiendo…',
       downloading: 'Bajando…',
+      videos: 'Subiendo videoclips…',
     },
+    includeVideos: 'Incluir videoclips',
     queued: 'Sincronización en cola',
     lastRun: 'Sincronizada {when}',
     counts:
@@ -4008,6 +4010,16 @@ export const es: Dictionary = {
       show: 'Ver la letra sobre el video',
     },
     realign: 'Volver a sincronizar',
+    cloud: {
+      send: 'Enviar a mi Ultimate Cloud',
+      status: {
+        QUEUED: 'En cola',
+        UPLOADING: 'Subiendo…',
+        UPLOADED: 'En tu Ultimate Cloud',
+        ALREADY_IN_CLOUD: 'Ya estaba en tu Ultimate Cloud',
+        FAILED: 'No se envió',
+      },
+    },
     realigning: 'Se sincronizará de nuevo en unos momentos.',
     delete: 'Eliminar',
     deleteConfirm: '¿Mover este videoclip a la papelera de su biblioteca? La canción no se toca.',

@@ -636,6 +636,12 @@ An app that keeps its own library (Ultimate Desktop, for one) can use the server
   one). A song only in a library another Arcanist shares goes only if that server allows downloads
   (`download_not_allowed`); one that only exists as part of a file split by a CUE sheet cannot go
   (`cloud_upload_cue`).
+- **Sending music videos to the user's own Ultimate Cloud** (`MY_CLOUD_VIDEO_UPLOADS`): `uploadVideosToMyCloud` /
+  `POST /rest/v1/me/uploads/ultimate-cloud/videos` with up to 100 `videoIds`, with the same permission and rules as
+  songs. They show in `myUploads` as `ULTIMATE_CLOUD_VIDEO` with their `videoId`; one already on its way is not
+  queued twice. The video goes with what it knows about its song and, when aligned, where it plays it. An
+  administrator can instead have a library's sync copy all its videos (`setLibraryCloudSync` with `includeVideos`;
+  `ultimateCloud.plus.videos` says whether the installed extension can).
 - **Ratings and play counts:** `importListening` / `POST /rest/v1/me/listening/import` brings up to 1000 `ratings`
   (1–5; a star is 5) and `playCounts` (`playCount`, `lastPlayedAt`) per call. Ratings only fill gaps and play counts
   keep the highest, so sending them twice changes nothing. Unknown tracks are counted as `ignored`.

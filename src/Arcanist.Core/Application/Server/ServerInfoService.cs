@@ -265,6 +265,12 @@ public enum ApiFeature
     /// (that copy's), for files uploaded to a library since this version; null for the rest (found by a scan).
     /// </summary>
     TrackUploader,
+
+    /// <summary>
+    /// <c>uploadVideosToMyCloud</c>: sending music videos to the user's own Ultimate Cloud (the UltimateCloudVideo
+    /// uploads of <c>myUploads</c>), while an extension does it.
+    /// </summary>
+    MyCloudVideoUploads,
 }
 
 public sealed class ServerInfoService(
@@ -301,6 +307,7 @@ public sealed class ServerInfoService(
             && (f != ApiFeature.LyricsTranscription || Application.Catalog.LyricsTimingService.StateOf(extensions) == Application.Catalog.LyricsTimingExtension.Running)
             // What Ultimate Cloud Plus provides, while it runs.
             && (f != ApiFeature.MyCloudUploads || plus.Uploads is not null)
+            && (f != ApiFeature.MyCloudVideoUploads || plus.Videos is not null)
             && (f != ApiFeature.WishListCloudSync || plus.Features?.WishListSync == true)
             // What the extension that reads and translates lyrics provides, while it runs.
             && (f != ApiFeature.LyricsReadings || lyricsLanguages.Reader is not null)

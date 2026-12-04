@@ -23,6 +23,7 @@ namespace Arcanist.Core.Application.Videos;
 /// </summary>
 public sealed class VideoStreamService(
     ArcanistDbContext db,
+    VideoSyncSupport videoSync,
     AccessGuard guard,
     CatalogService catalog,
     VideoSettings settings,
@@ -58,8 +59,8 @@ public sealed class VideoStreamService(
         // Asked for the song's audio but not aligned yet: someone is watching it, so it is aligned first (the worker
         // drops the request when it can't be aligned at all).
         if (mode == VideoAudioMode.Track && plan.AudioKey == "video" && !HttpMethods.IsHead(context.Request.Method)
-            && video.RecordingId is not null && AudioAligner.IsAvailable && video.LibrarySource.Kind is LibrarySourceKind.Local or LibrarySourceKind.S3
-            && !await db.VideoAlignments.AnyAsync(a => a.VideoHash == video.ContentHash && a.AlignerVersion == AudioAligner.Version, cancellationToken))
+            && video.RecordingId is not null && videoSync.Available && video.LibrarySource.Kind is LibrarySourceKind.Local or LibrarySourceKind.S3
+            && !await db.VideoAlignments.AnyAsync(a => a.VideoHash == video.ContentHash && a.AlignerVersion == videoSync.Version, cancellationToken))
             await VideoAlignmentQueue.RequestFirstAsync(db, signals, video.Id, time.GetUtcNow().UtcDateTime, cancellationToken);
         if ((await settings.GetAsync(cancellationToken)).PrepareWhenPlayed)
             prepare.Request(video.Id);

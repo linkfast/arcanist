@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Arcanist.Core.Analysis;
 using Arcanist.Core.Application.Scanning;
+using Arcanist.Core.Application.Videos;
+using Arcanist.Core.Extensions;
 using ScanJob = Arcanist.Core.Application.Scanning.ScanJob;
 using Arcanist.Core.Data;
 using Arcanist.Core.Data.Entities;
@@ -9,6 +11,7 @@ using Arcanist.Core.Hosting;
 using Arcanist.Core.Media;
 using Arcanist.Core.Setup;
 using Arcanist.Core.Storage;
+using Arcanist.Extensibility;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -18,7 +21,8 @@ namespace Arcanist.Core.Videos;
 /// Aligns each linked music video with the audio of its song, in the background: first the videos someone asked
 /// for, then every video whose alignment is missing for this aligner version. One at a time, on a low-priority
 /// thread, waiting while scans run; while streams run only the videos asked for (one being watched before it is
-/// aligned is asked for by its stream: <see cref="VideoAlignmentQueue"/>). With the audio analysis switched off it does nothing. Database
+/// aligned is asked for by its stream: <see cref="VideoAlignmentQueue"/>). The aligning itself is an extension's
+/// (<see cref="IVideoSyncProvider"/>): without one, or with the audio analysis switched off, it does nothing. Database
 /// work goes in short maintenance units; decoding and aligning happen outside them.
 /// </summary>
 public sealed class VideoAlignmentWorker(
@@ -26,6 +30,8 @@ public sealed class VideoAlignmentWorker(
     ILibraryStorageResolver storages,
     VideoLinker linker,
     VideoSignals signals,
+    VideoSyncSupport videoSync,
+    ExtensionHost extensions,
     SettingsStore settings,
     ScanEvents scans,
     StreamActivity streams,
@@ -55,6 +61,8 @@ public sealed class VideoAlignmentWorker(
         using var subscription = scans.Subscribe(this);
         linker.Linked += Wake;
         signals.AlignmentRequested += Wake;
+        // Switching the provider's extension on starts the backlog at once.
+        extensions.EnabledChanged += Switched;
         try
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -89,15 +97,18 @@ public sealed class VideoAlignmentWorker(
         }
         finally
         {
+            extensions.EnabledChanged -= Switched;
             signals.AlignmentRequested -= Wake;
             linker.Linked -= Wake;
         }
     }
 
+    private void Switched(string extensionId) => Wake();
+
     /// <summary>Aligns one video and says how long to wait before the next.</summary>
     internal async Task<TimeSpan> RunOnceAsync(CancellationToken cancellationToken)
     {
-        if (!options.CurrentValue.Enabled || !setup.CurrentValue.Completed || !databases.IsConfigured || !AudioAligner.IsAvailable)
+        if (!options.CurrentValue.Enabled || !setup.CurrentValue.Completed || !databases.IsConfigured || videoSync.Provider is not { } provider)
             return IdleDelay;
         if (!await settings.GetAsync(SettingKeys.AnalysisEnabled, true, cancellationToken))
             return IdleDelay;
@@ -108,13 +119,14 @@ public sealed class VideoAlignmentWorker(
         var streaming = streams.Active > 0;
 
         var ffmpegPath = (await ffmpeg.GetAsync(cancellationToken))?.Path;
-        if (await DbAsync(db => NextAsync(db, ffmpegPath is not null, streaming, cancellationToken), cancellationToken) is not { } item)
+        var version = provider.Version;
+        if (await DbAsync(db => NextAsync(db, version, ffmpegPath is not null, streaming, cancellationToken), cancellationToken) is not { } item)
             return streaming ? TimeSpan.FromSeconds(15) : IdleDelay;
 
         var outcome = await Task.Factory.StartNew(() =>
         {
             Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
-            return Align(item, ffmpegPath, cancellationToken);
+            return Align(provider, item, ffmpegPath, cancellationToken);
         }, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
         if (outcome is null)
@@ -124,16 +136,15 @@ public sealed class VideoAlignmentWorker(
             return TimeSpan.Zero;
         }
 
-        await DbAsync(db => SaveAsync(db, item, outcome, cancellationToken), cancellationToken);
+        await DbAsync(db => SaveAsync(db, version, item, outcome, cancellationToken), cancellationToken);
         signals.Aligned(item.VideoId);
         return TimeSpan.Zero;
     }
 
     internal sealed record WorkItem(Guid VideoId, string VideoHash, StorageLocation VideoLocation, string VideoPath, VideoSong Song);
 
-    private async Task<WorkItem?> NextAsync(ArcanistDbContext db, bool withFfmpeg, bool requestedOnly, CancellationToken cancellationToken)
+    private async Task<WorkItem?> NextAsync(ArcanistDbContext db, int version, bool withFfmpeg, bool requestedOnly, CancellationToken cancellationToken)
     {
-        var version = AudioAligner.Version;
         var now = time.GetUtcNow().UtcDateTime;
 
         var requested = await db.VideoAlignmentRequests.AsNoTracking()
@@ -175,23 +186,27 @@ public sealed class VideoAlignmentWorker(
             .Where(v => !db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version
                                                      && !(withFfmpeg && a.State == VideoAlignmentState.NeedsFfmpeg)));
 
-    private AlignmentOutcome? Align(WorkItem item, string? ffmpegPath, CancellationToken cancellationToken)
+    /// <summary>What came of a pair: the provider's answer, or why a side could not be read.</summary>
+    private sealed record Outcome(VideoSyncStatus Status, string? Json, string? Error);
+
+    private Outcome? Align(IVideoSyncProvider provider, WorkItem item, string? ffmpegPath, CancellationToken cancellationToken)
     {
         var copies = new List<string>();
         try
         {
-            using var aligner = AudioAligner.Create();
+            using var aligner = provider.Create();
             if (aligner is null)
-                return AlignmentOutcome.Unavailable;
+                return null;
 
-            var video = Side(aligner, AudioAligner.Video, item.VideoLocation, item.VideoPath, null, null, ffmpegPath, copies, cancellationToken);
-            if (video != AnalyzerStatus.Ok)
+            var video = Side(aligner, VideoSyncSide.Video, item.VideoLocation, item.VideoPath, null, null, ffmpegPath, copies, cancellationToken);
+            if (video != VideoSyncStatus.Ok)
                 return Failure(video, "video");
-            var track = Side(aligner, AudioAligner.Track, StorageLocation.From(item.Song.Source), item.Song.RelativePath, item.Song.StartMs, item.Song.EndMs,
+            var track = Side(aligner, VideoSyncSide.Track, StorageLocation.From(item.Song.Source), item.Song.RelativePath, item.Song.StartMs, item.Song.EndMs,
                 ffmpegPath, copies, cancellationToken);
-            if (track != AnalyzerStatus.Ok)
+            if (track != VideoSyncStatus.Ok)
                 return Failure(track, "track");
-            return aligner.Finish();
+            var result = aligner.Finish();
+            return new Outcome(result.Json is null ? VideoSyncStatus.Invalid : VideoSyncStatus.Ok, result.Json, result.Error);
         }
         catch (Exception e) when (e is IOException or HttpRequestException or UnauthorizedAccessException)
         {
@@ -205,15 +220,15 @@ public sealed class VideoAlignmentWorker(
         }
     }
 
-    private static AlignmentOutcome Failure(AnalyzerStatus status, string side) =>
-        new(status, null, status == AnalyzerStatus.Unsupported ? $"the {side} needs ffmpeg" : $"the {side} could not be decoded");
+    private static Outcome Failure(VideoSyncStatus status, string side) =>
+        new(status, null, status == VideoSyncStatus.Unsupported ? $"the {side} needs ffmpeg" : $"the {side} could not be decoded");
 
     /// <summary>
     /// Feeds one side: the native decoder first, then ffmpeg (which opens the file itself when it is on this
     /// machine: an MP4 with its index at the end cannot be read from a pipe).
     /// </summary>
-    private AnalyzerStatus Side(
-        AudioAligner aligner, int side, StorageLocation location, string relativePath, int? startMs, int? endMs, string? ffmpegPath, List<string> copies,
+    private VideoSyncStatus Side(
+        IVideoSyncAligner aligner, VideoSyncSide side, StorageLocation location, string relativePath, int? startMs, int? endMs, string? ffmpegPath, List<string> copies,
         CancellationToken cancellationToken)
     {
         var storage = storages.For(location.Kind);
@@ -229,18 +244,18 @@ public sealed class VideoAlignmentWorker(
             input.CopyTo(output);
         }
 
-        AnalyzerStatus status;
+        VideoSyncStatus status;
         using (var stream = File.OpenRead(localPath))
             status = aligner.Decode(side, stream, extension, startMs, endMs);
-        if (status != AnalyzerStatus.Unsupported || ffmpegPath is null)
+        if (status != VideoSyncStatus.Unsupported || ffmpegPath is null)
             return status;
         var error = FfmpegDecoder.Align(ffmpegPath, aligner, side, localPath, null, cancellationToken, startMs, endMs);
         if (error is not null)
             logger.LogInformation("ffmpeg could not decode {Path} to align it: {Error}", relativePath, error);
-        return error is null ? AnalyzerStatus.Ok : AnalyzerStatus.Invalid;
+        return error is null ? VideoSyncStatus.Ok : VideoSyncStatus.Invalid;
     }
 
-    private async Task<int> SaveAsync(ArcanistDbContext db, WorkItem item, AlignmentOutcome outcome, CancellationToken cancellationToken)
+    private async Task<int> SaveAsync(ArcanistDbContext db, int version, WorkItem item, Outcome outcome, CancellationToken cancellationToken)
     {
         var alignment = await db.VideoAlignments.SingleOrDefaultAsync(a => a.VideoHash == item.VideoHash && a.AudioHash == item.Song.ContentHash, cancellationToken);
         if (alignment is null)
@@ -249,13 +264,13 @@ public sealed class VideoAlignmentWorker(
             db.VideoAlignments.Add(alignment);
         }
 
-        alignment.AlignerVersion = AudioAligner.Version;
+        alignment.AlignerVersion = version;
         alignment.AlignedAt = time.GetUtcNow().UtcDateTime;
         alignment.Error = outcome.Error is { } error ? error[..Math.Min(error.Length, 500)] : null;
         alignment.State = outcome.Status switch
         {
-            AnalyzerStatus.Unsupported => VideoAlignmentState.NeedsFfmpeg,
-            AnalyzerStatus.Ok => VideoAlignmentState.NoMatch,
+            VideoSyncStatus.Unsupported => VideoAlignmentState.NeedsFfmpeg,
+            VideoSyncStatus.Ok => VideoAlignmentState.NoMatch,
             _ => VideoAlignmentState.Failed,
         };
         alignment.Coverage = 0;

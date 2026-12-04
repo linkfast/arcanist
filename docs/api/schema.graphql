@@ -3537,6 +3537,7 @@ type VideoSettingsInfo {
   linked: Int!
   aligned: Int!
   pending: Int!
+  syncAvailable: Boolean!
 }
 
 type MyVideoSettings {

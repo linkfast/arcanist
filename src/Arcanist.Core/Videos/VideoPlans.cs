@@ -16,7 +16,7 @@ public sealed record VideoPlan(VideoInput Input, string AudioKey);
 /// and, with the track's audio, the song's copy and its alignment. Without a ready alignment that matched, the plan
 /// keeps the video's own audio.
 /// </summary>
-public sealed class VideoPlans(ILibraryStorageResolver storages, ArcanistPaths paths, ILogger<VideoPlans> logger)
+public sealed class VideoPlans(ILibraryStorageResolver storages, ArcanistPaths paths, Application.Videos.VideoSyncSupport videoSync, ILogger<VideoPlans> logger)
 {
     private readonly SemaphoreSlim _copying = new(1, 1);
 
@@ -32,7 +32,7 @@ public sealed class VideoPlans(ILibraryStorageResolver storages, ArcanistPaths p
         var song = await VideoAudio.SongAsync(db, video.TrackId, video.RecordingId, files, cancellationToken);
         if (song is null)
             return own;
-        var version = AudioAligner.Version;
+        var version = videoSync.Version;
         var alignment = await db.VideoAlignments.AsNoTracking()
             .SingleOrDefaultAsync(a => a.VideoHash == video.ContentHash && a.AudioHash == song.ContentHash && a.AlignerVersion == version, cancellationToken);
         if (alignment is not { State: VideoAlignmentState.Aligned })

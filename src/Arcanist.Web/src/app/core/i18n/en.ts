@@ -2561,7 +2561,7 @@ export const en: Dictionary = {
       missing: 'Not installed',
       install: 'Install Ultimate Cloud Plus',
       manage: 'Go to Extensions',
-      help: 'The paid extension (closed source, from the marketplace) with the Cloud plan’s features: syncing libraries, "Upload to my Ultimate Cloud", uploading what comes from Cloud Drop, backups on Ultimate Cloud, S3 libraries and the seamless connection. With it and the Cloud plan, the server becomes ULTIMATE.',
+      help: 'The paid extension (closed source, from the marketplace) with the Cloud plan’s features: syncing libraries, "Upload to my Ultimate Cloud", uploading what comes from Cloud Drop, backups on Ultimate Cloud, S3 libraries and the seamless connection. With it and the Cloud plan, the server becomes ULTIMATE. It also syncs music videos with their songs (ULTIMATE Sync), with no plan needed.',
     },
     extension: {
       enabled: 'Ultimate Cloud',
@@ -3999,6 +3999,9 @@ export const en: Dictionary = {
       description:
         'Which audio plays with music videos by default, the cache of the versions made when they play, and what is prepared ahead of time for adaptive streaming.',
       counts: '{videos} music videos, {linked} with a song, {aligned} synced, {pending} to sync.',
+      countsNoSync: '{videos} music videos, {linked} with a song.',
+      needsSync:
+        'Syncing music videos with their songs (ULTIMATE Sync) needs the Ultimate Cloud Plus extension, with no paid plan. Without it they play their own audio.',
       defaultAudio: 'Default audio',
       defaultAudioHelp:
         "“Song + video” plays the library's audio where the video plays the song and keeps the video's own in dialogue, intros and scenes. Each user can choose otherwise in My account, and players can switch it live.",

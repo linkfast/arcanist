@@ -17,6 +17,7 @@ namespace Arcanist.Core.Application.Videos;
 /// </summary>
 public sealed class MusicVideoService(
     ArcanistDbContext db,
+    VideoSyncSupport videoSync,
     AccessGuard guard,
     CatalogService catalog,
     VideoClips clips,
@@ -153,13 +154,13 @@ public sealed class MusicVideoService(
     {
         guard.Permission(Permissions.ManageSettings);
         var config = await settings.GetAsync(cancellationToken);
-        var version = AudioAligner.Version;
+        var version = videoSync.Version;
         var videos = await db.MusicVideos.CountAsync(v => v.MissingSince == null, cancellationToken);
         var linked = await db.MusicVideos.CountAsync(v => v.MissingSince == null && v.RecordingId != null, cancellationToken);
         var aligned = await db.MusicVideos.CountAsync(v => v.MissingSince == null && v.RecordingId != null
             && db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version), cancellationToken);
         return new VideoSettingsInfo(config.DefaultAudio, config.CacheMaxBytes, config.CacheMaxAgeDays, config.PrepareLibraryIds, config.PrepareHeights,
-            config.PrepareWhenPlayed, store.Cache.Usage().Bytes, store.PreparedBytes(), videos, linked, aligned, linked - aligned);
+            config.PrepareWhenPlayed, store.Cache.Usage().Bytes, store.PreparedBytes(), videos, linked, aligned, linked - aligned, videoSync.Available);
     }
 
     public async Task<VideoSettingsInfo> SetSettingsAsync(VideoSettingsInput input, CancellationToken cancellationToken)

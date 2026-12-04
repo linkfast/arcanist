@@ -52,7 +52,8 @@ public sealed class HelloExtension : IArcanistExtension
   `UserAccessCache.GetUserAsync(userId, cancellationToken)` (and skip disabled users).
 - To give a track its music video, call `UploadService.UploadVideoAsync(access, trackId, fileName, stream, source:
   "<your id>", cancellationToken)`: the video goes next to the track's copy in a library the user adds to, named like
-  it, so the next scan links it and the server aligns it with the song (see [music-videos.md](music-videos.md)).
+  it, so the next scan links it, and it is aligned with the song if an extension syncs videos (see
+  [music-videos.md](music-videos.md)).
 
 ## Routes
 
@@ -307,6 +308,16 @@ the server uses them only while the extension runs, and answers `cloud_plus_requ
 node, and the devices an Ultimate Cloud account vouches for) are what the server keeps for them. Ultimate Cloud Plus,
 LinkFast's paid extension, is built on these.
 
+### Syncing music videos
+
+Arcanist does not align music videos with their songs: an extension does, by registering an `IVideoSyncProvider` in
+`ConfigureServices` (Ultimate Cloud Plus's does, with no Cloud plan needed). The server decides what to align and when
+(one pair at a time, on a low-priority thread), keeps the results and mixes the streams (see
+[music-videos.md](music-videos.md)). For each pair it asks for an `IVideoSyncAligner`, gives it both sides (`Decode`;
+when that answers `Unsupported`, `Begin` and `Push` with samples ffmpeg decodes) and keeps what `Finish` returns:
+`{ matched, coverage, videoGainDb, segments }`. `Version` names the alignment: results kept under another one are
+computed again, and 0 means it cannot run on this platform. Without an active provider nothing is aligned and videos
+play with their own audio; the results kept wait for one.
 ## Publishing in the Marketplace
 
 The panel's **Marketplace** (Extensions) lists the extensions of the catalog at

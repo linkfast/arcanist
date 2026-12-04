@@ -26,7 +26,8 @@ public sealed record FrontendManifest(
     string? Homepage = null,
     int MinApiVersion = 1,
     string Entry = "index.html",
-    IReadOnlyList<string>? Features = null)
+    IReadOnlyList<string>? Features = null,
+    IReadOnlyList<FrontendPack>? Packs = null)
 {
     /// <summary>Opens public playlist links (<c>#/s/&lt;token&gt;</c>).</summary>
     public const string SharedLinks = "shared-links";
@@ -56,7 +57,8 @@ public sealed partial class FrontendCatalog(
     SettingsStore settings,
     IArcanistDbContextFactory databases,
     IOptionsMonitor<SetupOptions> setup,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    FrontendPackStore packs)
 {
     /// <summary>Served: always, unless it is closed source and the 100% open source mode is on.</summary>
     public bool IsUsable(InstalledFrontend frontend) => !OpenSource.IsOn(configuration) || OpenSource.IsOpenLicense(frontend.Manifest.License);
@@ -232,6 +234,7 @@ public sealed partial class FrontendCatalog(
             // Loads which one is the default before it disappears from the list.
             await DefaultAsync(cancellationToken);
             Directory.Delete(frontend.Root, recursive: true);
+            await packs.RemoveAllAsync(id);
             IndexPages.Clear();
             if (_defaultId == id)
             {
@@ -259,6 +262,9 @@ public sealed partial class FrontendCatalog(
         var entry = Path.GetFullPath(Path.Combine(root, manifest.Entry ?? "index.html"));
         if (!entry.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(entry))
             errors.Add("entry", ErrorCodes.NotFound);
+        var declared = manifest.Packs ?? [];
+        if (declared.Count > 8 || declared.Any(p => !FrontendPackStore.IsValid(p)) || declared.Select(p => p?.Id).Distinct().Count() != declared.Count)
+            errors.Add("packs", ErrorCodes.InvalidFormat);
         errors.ThrowIfAny();
         return manifest with { Entry = manifest.Entry ?? "index.html" };
     }

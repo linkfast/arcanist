@@ -35,14 +35,17 @@ import {
   InstallExtensionFromUrlMutation,
   InstallFrontendFromUrlMutation,
   InstallMarketplaceExtensionMutation,
+  RemoveFrontendPackMutation,
   RestartServerMutation,
   SetDefaultFrontendMutation,
   SetExtensionEnabledMutation,
+  StoreFrontendPackMutation,
   UninstallExtensionMutation,
   UninstallFrontendMutation,
 } from '../../graphql/operations';
 import { ExtensionMarketplace, MarketplaceKind } from './marketplace';
 import { PackageDropzone } from './package-dropzone';
+import { FrontendPacks } from './frontend-packs';
 
 type Kind = 'frontend' | 'extension';
 
@@ -72,6 +75,7 @@ interface PendingInstall {
     HlmDialogImports,
     ExtensionMarketplace,
     PackageDropzone,
+    FrontendPacks,
     HlmAlertImports,
     HlmAlertDialogImports,
     HlmBadgeImports,
@@ -344,6 +348,16 @@ interface PendingInstall {
                         </button>
                       }
                     </div>
+                    @if (frontend.packs?.length) {
+                      <app-frontend-packs
+                        class="w-full"
+                        [frontend]="frontend"
+                        [busy]="busy()"
+                        (store)="storePack(frontend, $event)"
+                        (remove)="removePack(frontend, $event)"
+                        (poll)="refreshFrontends()"
+                      />
+                    }
                   </li>
                 } @empty {
                   <li class="text-sm text-muted-foreground">{{ 'extensions.players.none' | t }}</li>
@@ -642,6 +656,19 @@ export class ExtensionsPage implements OnInit {
 
   protected uninstallFrontend(frontend: Frontend): Promise<void> {
     return this.run(() => this.gql.mutate(UninstallFrontendMutation, { id: frontend.id }));
+  }
+
+  protected storePack(frontend: Frontend, packId: string): Promise<void> {
+    return this.run(() => this.gql.mutate(StoreFrontendPackMutation, { id: frontend.id, packId }));
+  }
+
+  protected removePack(frontend: Frontend, packId: string): Promise<void> {
+    return this.run(() => this.gql.mutate(RemoveFrontendPackMutation, { id: frontend.id, packId }));
+  }
+
+  /** Only the players, for the progress of a download. */
+  protected async refreshFrontends(): Promise<void> {
+    this.frontends.set((await this.gql.query(FrontendsQuery)).frontends);
   }
 
   /** Ultimate Cloud waiting for the confirmation to be switched off. */

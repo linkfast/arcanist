@@ -51,6 +51,7 @@ public static partial class FrontendHost
     public static IServiceCollection AddFrontends(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<FrontendOptions>(configuration.GetSection(FrontendOptions.Section));
+        services.AddSingleton<FrontendPackStore>();
         services.AddSingleton<FrontendCatalog>();
         return services;
     }
@@ -77,16 +78,18 @@ public static partial class FrontendHost
             .WithMetadata(new HttpMethodMetadata(read))
             .ExcludeFromDescription();
 
+        var packs = app.Services.GetRequiredService<FrontendPackStore>();
+
         // Every frontend, default or not, also lives under /players/<id>/ (the slash matters for relative URLs).
         app.MapMethods(PlayersPath + "/{id}/{**path}", read, (HttpContext context, string id, string? path) =>
                 catalog.FindUsable(id) is not { } frontend ? Problems.Create(StatusCodes.Status404NotFound, ErrorCodes.NotFound)
                 : string.IsNullOrEmpty(path) && !context.Request.Path.Value!.EndsWith('/') ? Results.Redirect($"{PlayersPath}/{id}/")
-                : Serve(context, frontend, $"{PlayersPath}/{id}/", path))
+                : Serve(context, packs, frontend, $"{PlayersPath}/{id}/", path))
             .ExcludeFromDescription();
 
         // With a pattern: the default fallback ({*path:nonfile}) never sees files, and the frontend's assets are files.
         app.MapFallback("{**path}", async (HttpContext context) => await catalog.DefaultAsync(context.RequestAborted) is { } frontend
-                ? Serve(context, frontend, "/", context.Request.Path.Value)
+                ? Serve(context, packs, frontend, "/", context.Request.Path.Value)
                 : Html(context, PlaceholderPage(context.RequestServices.GetRequiredService<ServerInfoService>().Get())))
             .WithMetadata(new HttpMethodMetadata(read))
             .ExcludeFromDescription();
@@ -101,9 +104,12 @@ public static partial class FrontendHost
     }
 
     /// <summary>Sends a file of an installed frontend, or its entry page (based at <paramref name="mount"/>) for client-side routes.</summary>
-    private static IResult Serve(HttpContext context, InstalledFrontend frontend, string mount, string? path)
+    private static IResult Serve(HttpContext context, FrontendPackStore packs, InstalledFrontend frontend, string mount, string? path)
     {
         var relative = (path ?? "").TrimStart('/');
+        // The packs the server keeps for this player, beside its own files.
+        if (relative.StartsWith(FrontendPackStore.ServedPrefix, StringComparison.Ordinal))
+            return ServePack(context, packs, frontend, relative[FrontendPackStore.ServedPrefix.Length..]);
         if (relative.Length > 0 && relative != frontend.Manifest.Entry
             && Files(frontend.Root).GetFileInfo(relative) is { Exists: true, IsDirectory: false, PhysicalPath: { } file })
         {
@@ -116,6 +122,20 @@ public static partial class FrontendHost
             return Problems.Create(StatusCodes.Status404NotFound, ErrorCodes.NotFound);
 
         return Html(context, FrontendCatalog.EntryPage(frontend, mount));
+    }
+
+    private static IResult ServePack(HttpContext context, FrontendPackStore packs, InstalledFrontend frontend, string path)
+    {
+        var parts = path.Split('/', 2);
+        if (parts.Length == 2 && frontend.Manifest.Packs?.FirstOrDefault(p => p?.Id == parts[0]) is { } pack
+            && packs.Find(frontend.Manifest.Id, pack, parts[1]) is { } file)
+        {
+            context.Response.Headers.CacheControl = "no-cache";
+            return Results.File(file, ContentTypes.TryGetContentType(file, out var type) ? type : "application/octet-stream",
+                lastModified: File.GetLastWriteTimeUtc(file), enableRangeProcessing: true);
+        }
+
+        return Problems.Create(StatusCodes.Status404NotFound, ErrorCodes.NotFound);
     }
 
     /// <summary>Sends a file of the frontend, or its index.html for client-side routes.</summary>

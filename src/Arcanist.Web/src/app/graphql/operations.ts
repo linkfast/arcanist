@@ -1317,6 +1317,18 @@ export const FrontendFields = graphql(`
     installedAt
     openSource
     blocked
+    packs {
+      id
+      name
+      description
+      url
+      state
+      files
+      totalFiles
+      bytes
+      totalBytes
+      error
+    }
   }
 `);
 
@@ -1339,6 +1351,22 @@ export const InstallFrontendFromUrlMutation = graphql(`
 export const SetDefaultFrontendMutation = graphql(`
   mutation SetDefaultFrontend($id: String!) {
     setDefaultFrontend(id: $id) {
+      ...FrontendFields
+    }
+  }
+`);
+
+export const StoreFrontendPackMutation = graphql(`
+  mutation StoreFrontendPack($id: String!, $packId: String!) {
+    storeFrontendPack(id: $id, packId: $packId) {
+      ...FrontendFields
+    }
+  }
+`);
+
+export const RemoveFrontendPackMutation = graphql(`
+  mutation RemoveFrontendPack($id: String!, $packId: String!) {
+    removeFrontendPack(id: $id, packId: $packId) {
       ...FrontendFields
     }
   }

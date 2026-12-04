@@ -328,6 +328,52 @@ public sealed class FakeUltimateCloud : HttpMessageHandler
                 return Json(new { data = new { setWishesObtained = ids.Count } });
             }
 
+            if (query.Contains("myMusicVideos"))
+            {
+                var items = MusicVideos.Where(v => v.Value.Account == account).Select(v => new
+                {
+                    id = v.Key, sha1 = v.Value.Sha1, sync = v.Value.Input["sync"]?.GetValue<string>() ?? "UNAVAILABLE",
+                    coverage = v.Value.Input["coverage"]?.GetValue<double>(), trackId = v.Value.Input["trackId"]?.GetValue<string>(),
+                }).ToList();
+                return Json(new { data = new { myMusicVideos = new { nextCursor = (string?)null, items } } });
+            }
+
+            if (query.Contains("musicVideoUploadUrl"))
+            {
+                if (Full)
+                    return Json(new { errors = new[] { new { message = "Over quota.", extensions = new { code = "QUOTA_EXCEEDED" } } } });
+                var input = variables!["i"]!;
+                var id = $"video-{Interlocked.Increment(ref _videos)}";
+                PendingVideos[id] = (account, input["sha1"]!.GetValue<string>(), input["sizeBytes"]!.GetValue<long>(), input["contentType"]!.GetValue<string>());
+                return Json(new { data = new { musicVideoUploadUrl = new { videoId = id, uploadUrl = $"{FilesBase}/b2api/upload", authorizationToken = "upload-token", fileName = $"Videos/{account}/{id}" } } });
+            }
+
+            if (query.Contains("registerMusicVideo") || query.Contains("updateMusicVideo"))
+            {
+                var id = variables!["v"]!.GetValue<string>();
+                var input = variables["i"]!.AsObject();
+                var register = query.Contains("registerMusicVideo");
+                if (register)
+                {
+                    // Registered once B2 has it as declared.
+                    var pending = PendingVideos[id];
+                    var bytes = Uploaded[$"Videos/{pending.Account}/{id}"];
+                    Assert.Equal(pending.Size, bytes.LongLength);
+                    Assert.Equal(pending.Sha1, Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes)));
+                    Assert.True(input["durationMs"]!.GetValue<int>() > 0);
+                    MusicVideos[id] = new FakeMusicVideo(pending.Account, pending.Sha1, pending.ContentType, (JsonObject)input.DeepClone());
+                }
+                else
+                {
+                    foreach (var (key, value) in input)
+                        MusicVideos[id].Input[key] = value?.DeepClone();
+                    VideoUpdates.Enqueue(id);
+                }
+
+                var result = new Dictionary<string, object> { [register ? "registerMusicVideo" : "updateMusicVideo"] = new { id } };
+                return Json(new { data = result });
+            }
+
             if (query.Contains("checkCloudFile"))
             {
                 if (CheckError is { } checkError)
@@ -524,6 +570,17 @@ public sealed class FakeUltimateCloud : HttpMessageHandler
     public ConcurrentDictionary<string, string> RegisteredNodes { get; } = new();
 
     public ConcurrentQueue<string?> RegisteredTickets { get; } = new();
+
+    /// <summary>A music video an account has: its file and what was said about it (updates applied).</summary>
+    public sealed record FakeMusicVideo(string Account, string Sha1, string ContentType, JsonObject Input);
+
+    public ConcurrentDictionary<string, FakeMusicVideo> MusicVideos { get; } = new();
+
+    public ConcurrentQueue<string> VideoUpdates { get; } = new();
+
+    private ConcurrentDictionary<string, (string Account, string Sha1, long Size, string ContentType)> PendingVideos { get; } = new();
+
+    private int _videos;
 
     /// <summary>The account's storage is full.</summary>
     public bool Full { get; set; }

@@ -2587,7 +2587,7 @@ export const es: Dictionary = {
       missing: 'No instalada',
       install: 'Instalar Ultimate Cloud Plus',
       manage: 'Ir a Extensiones',
-      help: 'La extensión de pago (de código cerrado, del marketplace) con lo del plan Cloud: sincronizar bibliotecas, «Subir a mi Ultimate Cloud», subir lo de Cloud Drop, copias de seguridad en Ultimate Cloud, bibliotecas en S3 y la conexión transparente. Con ella y el plan Cloud, el servidor pasa a ser ULTIMATE.',
+      help: 'La extensión de pago (de código cerrado, del marketplace) con lo del plan Cloud: sincronizar bibliotecas, «Subir a mi Ultimate Cloud», subir lo de Cloud Drop, copias de seguridad en Ultimate Cloud, bibliotecas en S3 y la conexión transparente. Con ella y el plan Cloud, el servidor pasa a ser ULTIMATE. Además sincroniza los videoclips con sus canciones (ULTIMATE Sync), sin necesidad de plan.',
     },
     extension: {
       enabled: 'Ultimate Cloud',
@@ -4049,6 +4049,9 @@ export const es: Dictionary = {
         'Qué audio suena por defecto con los videoclips, la caché de las versiones que se crean al reproducirlos y lo que se prepara antes para el streaming adaptativo.',
       counts:
         '{videos} videoclips, {linked} con canción, {aligned} sincronizados, {pending} por sincronizar.',
+      countsNoSync: '{videos} videoclips, {linked} con canción.',
+      needsSync:
+        'Sincronizar los videoclips con sus canciones (ULTIMATE Sync) necesita la extensión Ultimate Cloud Plus, sin plan de pago. Sin ella suenan con su propio audio.',
       defaultAudio: 'Audio por defecto',
       defaultAudioHelp:
         '«Canción + video» pone el audio de la biblioteca donde el video toca la canción y deja el del video en diálogos, intros y escenas. Cada usuario puede elegir otro en Mi cuenta, y los reproductores cambiarlo en vivo.',

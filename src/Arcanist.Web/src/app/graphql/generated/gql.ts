@@ -320,7 +320,7 @@ type Documents = {
     "\n  mutation SetMusicVideoLive($id: ID!, $live: Boolean!) {\n    setMusicVideoLive(id: $id, live: $live) {\n      id\n    }\n  }\n": typeof types.SetMusicVideoLiveDocument,
     "\n  mutation RealignMusicVideo($id: ID!) {\n    realignMusicVideo(id: $id) {\n      id\n    }\n  }\n": typeof types.RealignMusicVideoDocument,
     "\n  mutation DeleteMusicVideo($id: ID!) {\n    deleteMusicVideo(id: $id)\n  }\n": typeof types.DeleteMusicVideoDocument,
-    "\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n    }\n  }\n": typeof types.VideoSettingsDocument,
+    "\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n      syncAvailable\n    }\n  }\n": typeof types.VideoSettingsDocument,
     "\n  mutation SetVideoSettings($input: VideoSettingsInput!) {\n    setVideoSettings(input: $input) {\n      defaultAudio\n    }\n  }\n": typeof types.SetVideoSettingsDocument,
     "\n  query MyVideoSettings {\n    myVideoSettings {\n      audio\n      serverDefault\n      effective\n    }\n  }\n": typeof types.MyVideoSettingsDocument,
     "\n  mutation SetMyVideoSettings($audio: VideoAudioMode) {\n    setMyVideoSettings(audio: $audio) {\n      audio\n      serverDefault\n      effective\n    }\n  }\n": typeof types.SetMyVideoSettingsDocument,
@@ -638,7 +638,7 @@ const documents: Documents = {
     "\n  mutation SetMusicVideoLive($id: ID!, $live: Boolean!) {\n    setMusicVideoLive(id: $id, live: $live) {\n      id\n    }\n  }\n": types.SetMusicVideoLiveDocument,
     "\n  mutation RealignMusicVideo($id: ID!) {\n    realignMusicVideo(id: $id) {\n      id\n    }\n  }\n": types.RealignMusicVideoDocument,
     "\n  mutation DeleteMusicVideo($id: ID!) {\n    deleteMusicVideo(id: $id)\n  }\n": types.DeleteMusicVideoDocument,
-    "\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n    }\n  }\n": types.VideoSettingsDocument,
+    "\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n      syncAvailable\n    }\n  }\n": types.VideoSettingsDocument,
     "\n  mutation SetVideoSettings($input: VideoSettingsInput!) {\n    setVideoSettings(input: $input) {\n      defaultAudio\n    }\n  }\n": types.SetVideoSettingsDocument,
     "\n  query MyVideoSettings {\n    myVideoSettings {\n      audio\n      serverDefault\n      effective\n    }\n  }\n": types.MyVideoSettingsDocument,
     "\n  mutation SetMyVideoSettings($audio: VideoAudioMode) {\n    setMyVideoSettings(audio: $audio) {\n      audio\n      serverDefault\n      effective\n    }\n  }\n": types.SetMyVideoSettingsDocument,
@@ -1891,7 +1891,7 @@ export function graphql(source: "\n  mutation DeleteMusicVideo($id: ID!) {\n    
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n    }\n  }\n"): (typeof documents)["\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n    }\n  }\n"];
+export function graphql(source: "\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n      syncAvailable\n    }\n  }\n"): (typeof documents)["\n  query VideoSettings {\n    videoSettings {\n      defaultAudio\n      cacheMaxBytes\n      cacheMaxAgeDays\n      prepareLibraryIds\n      prepareHeights\n      prepareWhenPlayed\n      cacheBytes\n      preparedBytes\n      videos\n      linked\n      aligned\n      pending\n      syncAvailable\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -21,6 +21,7 @@ public sealed class VideoPrepareWorker(
     VideoSettings settings,
     VideoStore store,
     VideoPlans plans,
+    Application.Videos.VideoSyncSupport videoSync,
     VideoTranscoder transcoder,
     VideoSignals signals,
     FfmpegLocator ffmpeg,
@@ -261,11 +262,12 @@ public sealed class VideoPrepareWorker(
             .Select(v => new { v.ContentHash, Wanted = config.PrepareLibraryIds.Contains(v.LibrarySource.LibraryId) })
             .ToListAsync(cancellationToken), cancellationToken);
         var known = videos.GroupBy(v => VideoStore.Short(v.ContentHash)).ToDictionary(g => g.Key, g => g.Any(v => v.Wanted));
+        var version = videoSync.Version;
         var mixes = await DbAsync(db => db.VideoAlignments.AsNoTracking()
-            .Where(a => a.State == VideoAlignmentState.Aligned && a.AlignerVersion == Analysis.AudioAligner.Version)
+            .Where(a => a.State == VideoAlignmentState.Aligned && a.AlignerVersion == version)
             .Select(a => new { a.VideoHash, a.AudioHash })
             .ToListAsync(cancellationToken), cancellationToken);
-        var currentMixes = mixes.Select(m => $"a-{VideoStore.AudioKey(VideoAudioMode.Track, m.AudioHash, Analysis.AudioAligner.Version)}").ToHashSet();
+        var currentMixes = mixes.Select(m => $"a-{VideoStore.AudioKey(VideoAudioMode.Track, m.AudioHash, version)}").ToHashSet();
 
         var oldest = time.GetUtcNow().UtcDateTime - TimeSpan.FromDays(config.CacheMaxAgeDays);
         foreach (var hash in store.PreparedVideos().ToList())
@@ -276,7 +278,8 @@ public sealed class VideoPrepareWorker(
                 VideoStore.Discard(root);
                 continue;
             }
-            foreach (var mix in Directory.EnumerateDirectories(root, "a-track-*").ToList())
+            // Without a provider there is no current version to compare with: the mixes wait for it.
+            foreach (var mix in version == 0 ? [] : Directory.EnumerateDirectories(root, "a-track-*").ToList())
             {
                 if (!currentMixes.Contains(Path.GetFileName(mix)))
                     VideoStore.Discard(mix);

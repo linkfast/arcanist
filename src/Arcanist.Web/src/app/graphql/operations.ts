@@ -3975,6 +3975,7 @@ export const VideoSettingsQuery = graphql(`
       linked
       aligned
       pending
+      syncAvailable
     }
   }
 `);

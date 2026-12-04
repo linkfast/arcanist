@@ -40,6 +40,7 @@ public static class UltimateCloudServiceCollectionExtensions
         services.AddScoped<Application.Cloud.UltimateCloudService>();
         services.AddScoped<Application.Cloud.CloudSyncService>();
         services.AddSingleton<Application.Cloud.CloudPlus>();
+        services.AddSingleton<Application.Videos.VideoSyncSupport>();
         services.AddScoped<Application.Cloud.MyUltimateCloudService>();
         return services;
     }

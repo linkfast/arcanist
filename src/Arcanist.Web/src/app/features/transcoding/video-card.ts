@@ -46,12 +46,21 @@ const Heights = [2160, 1440, 1080, 720, 480, 360];
       </div>
       @if (status(); as s) {
         <div hlmCardContent class="grid gap-6 text-sm">
-          <p class="text-xs text-muted-foreground">
-            {{
-              'videos.settings.counts'
-                | t: { videos: s.videos, linked: s.linked, aligned: s.aligned, pending: s.pending }
-            }}
-          </p>
+          @if (s.syncAvailable) {
+            <p class="text-xs text-muted-foreground">
+              {{
+                'videos.settings.counts'
+                  | t: { videos: s.videos, linked: s.linked, aligned: s.aligned, pending: s.pending }
+              }}
+            </p>
+          } @else {
+            <div class="grid gap-1 text-xs text-muted-foreground">
+              <p>
+                {{ 'videos.settings.countsNoSync' | t: { videos: s.videos, linked: s.linked } }}
+              </p>
+              <p>{{ 'videos.settings.needsSync' | t }}</p>
+            </div>
+          }
 
           <label class="grid gap-1">
             <span class="font-medium">{{ 'videos.settings.defaultAudio' | t }}</span>

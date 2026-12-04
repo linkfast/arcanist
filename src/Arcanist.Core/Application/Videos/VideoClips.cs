@@ -13,7 +13,7 @@ namespace Arcanist.Core.Application.Videos;
 /// aligned, the versions they stream in and the URLs to play them (signed for the user, like track streams).
 /// Shared by the catalog (a track's videos) and the music video operations.
 /// </summary>
-public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, VideoStore store, FfmpegLocator ffmpeg, StreamTokens tokens)
+public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, VideoStore store, FfmpegLocator ffmpeg, StreamTokens tokens, VideoSyncSupport videoSync)
 {
     public async Task<IReadOnlyList<VideoClip>> BuildAsync(
         IReadOnlyList<MusicVideo> videos, UserAccess access, Guid sessionId, IQueryable<MediaFile> visibleFiles, bool withSegments,
@@ -24,7 +24,7 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
         var mode = await settings.AudioForAsync(access.UserId, cancellationToken);
         var token = tokens.Create(access.UserId, sessionId);
         var hashes = videos.Select(v => v.ContentHash).Distinct().ToList();
-        var version = AudioAligner.Version;
+        var version = videoSync.Version;
         var alignments = await db.VideoAlignments.AsNoTracking()
             .Where(a => hashes.Contains(a.VideoHash) && a.AlignerVersion == version)
             .ToListAsync(cancellationToken);
@@ -41,7 +41,7 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
         {
             var song = songs[video.Id];
             var alignment = song is null ? null : alignments.FirstOrDefault(a => a.VideoHash == video.ContentHash && a.AudioHash == song.ContentHash);
-            var sync = Sync(video, song, alignment);
+            var sync = Sync(video, song, alignment, videoSync.Available);
             var ladder = VideoLadder.For(video.Width, video.Height, video.VideoCodec, encoders);
             var versions = ladder.Select(r => new VideoVersion(r.Name, r.Height, r.Width, r.Bandwidth, r.Codec,
                 VideoStore.IsReady(store.PictureFolder(video.ContentHash, r)))).ToList();
@@ -98,13 +98,13 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
             r.Artists.Count > 0 ? string.Join(", ", r.Artists) : r.AlbumArtist, r.AlbumId, r.Album, r.Year, r.ArtworkId, r.DurationMs));
     }
 
-    internal static VideoSync Sync(MusicVideo video, VideoSong? song, VideoAlignment? alignment) => (song, alignment?.State) switch
+    internal static VideoSync Sync(MusicVideo video, VideoSong? song, VideoAlignment? alignment, bool canAlign) => (song, alignment?.State) switch
     {
         (null, _) => VideoSync.Unavailable,
         (_, VideoAlignmentState.Aligned) => VideoSync.Ready,
         (_, VideoAlignmentState.NoMatch) => VideoSync.NoMatch,
         (_, VideoAlignmentState.NeedsFfmpeg or VideoAlignmentState.Failed) => VideoSync.Unavailable,
-        _ when !AudioAligner.IsAvailable || video.LibrarySource.Kind is not (LibrarySourceKind.Local or LibrarySourceKind.S3) => VideoSync.Unavailable,
+        _ when !canAlign || video.LibrarySource.Kind is not (LibrarySourceKind.Local or LibrarySourceKind.S3) => VideoSync.Unavailable,
         _ => VideoSync.Pending,
     };
 

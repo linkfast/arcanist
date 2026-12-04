@@ -34197,7 +34197,8 @@
           "videos",
           "linked",
           "aligned",
-          "pending"
+          "pending",
+          "syncAvailable"
         ],
         "type": "object",
         "properties": {
@@ -34288,6 +34289,9 @@
               "string"
             ],
             "format": "int32"
+          },
+          "syncAvailable": {
+            "type": "boolean"
           }
         }
       },

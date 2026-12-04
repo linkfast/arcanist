@@ -452,7 +452,8 @@ go with their line and keep its time.
 
 Servers with `MUSIC_VIDEOS` in `serverInfo.features` keep music videos: files next to their songs, named after them,
 or uploaded (`POST /rest/v1/tracks/{id}/video?fileName=`). `Track.videos` lists a song's videos and `musicVideos` all
-of them. The server aligns each video's soundtrack with the song's audio, so a video can play with the **song's
+of them. With an extension that syncs them (ULTIMATE Sync, in Ultimate Cloud Plus), the server aligns each video's
+soundtrack with the song's audio, so a video can play with the **song's
 audio from the library** wherever the video plays it (and its own in intros, dialogue and scenes): `trackAudioUrl`,
 or with its own audio: `videoAudioUrl`. Both have the same timeline, so a player switches between them keeping the
 position. `streamUrl` is the user's choice (`myVideoSettings`), and `hlsUrl`, when there is one, streams adaptively

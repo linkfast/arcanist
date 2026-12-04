@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Arcanist.Core.Analysis;
+using Arcanist.Extensibility;
 
 namespace Arcanist.Core.Media;
 
@@ -40,7 +41,7 @@ public static class FfmpegDecoder
     /// when there is one (an MP4 with its index at the end cannot be read from a pipe), else from
     /// <paramref name="input"/>. Synchronous. Returns why it failed, or null.
     /// </summary>
-    public static string? Align(string ffmpeg, AudioAligner aligner, int side, string? localPath, Stream? input, CancellationToken cancellationToken, int? startMs = null, int? endMs = null)
+    public static string? Align(string ffmpeg, IVideoSyncAligner aligner, VideoSyncSide side, string? localPath, Stream? input, CancellationToken cancellationToken, int? startMs = null, int? endMs = null)
     {
         if (!aligner.Begin(side, SampleRate, Channels))
             return "the aligner rejected the format";

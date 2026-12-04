@@ -120,6 +120,7 @@ public sealed record VideoSettingsInput(
     bool PrepareWhenPlayed);
 
 /// <summary>The server's music video settings, with what the cache and the prepared versions hold.</summary>
+/// <param name="SyncAvailable">Whether an extension is there to sync videos with their songs.</param>
 public sealed record VideoSettingsInfo(
     VideoAudioMode DefaultAudio,
     long CacheMaxBytes,
@@ -132,7 +133,8 @@ public sealed record VideoSettingsInfo(
     int Videos,
     int Linked,
     int Aligned,
-    int Pending);
+    int Pending,
+    bool SyncAvailable);
 
 /// <summary>A user's music video choice: null follows the server's default.</summary>
 public sealed record MyVideoSettings(VideoAudioMode? Audio, VideoAudioMode ServerDefault, VideoAudioMode Effective);

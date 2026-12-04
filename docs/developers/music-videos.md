@@ -7,6 +7,11 @@ players: how to find a song's videos, play them, let the user switch audio, and 
 
 `serverInfo.features` lists `MUSIC_VIDEOS` on servers that have them.
 
+**Syncing a video with its song (ULTIMATE Sync) is not part of Arcanist.** An extension provides it, Ultimate Cloud
+Plus, with no paid plan needed ([`IVideoSyncProvider`](extensions.md#syncing-music-videos)). Without one, videos are
+scanned, linked and streamed as usual with their own audio, and `sync` is `UNAVAILABLE`. Alignments already made are
+kept and used again when a provider of their version is back. `videoSettings.syncAvailable` says whether there is one.
+
 ## Where videos come from
 
 - **Files in the libraries** (MP4, M4V, MKV, WebM, MOV). A video named like an audio file of its folder
@@ -42,7 +47,7 @@ video, served by the artwork endpoint) and `trackId` (its song, when the librari
 | `READY` | Aligned: `trackAudioUrl` plays the song's audio where the video plays it. `coverage` is the share of the video that does. |
 | `NO_MATCH` | Aligned, but another performance: it plays with its own audio. |
 | `PENDING` | Not aligned yet (it happens in the background, a second or two per video): its own audio until then. |
-| `UNAVAILABLE` | No song, or nothing to align with (another server's copy, no ffmpeg). |
+| `UNAVAILABLE` | No song, nothing to align with (another server's copy, no ffmpeg), or no extension that syncs. |
 
 The URLs carry a stream token (`st`), so they work in `<video>` elements:
 

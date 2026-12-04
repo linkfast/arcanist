@@ -22,7 +22,7 @@ public sealed record UntimedVideoLyrics(
 /// timing through the alignment (<see cref="VideoLyrics.FromSong"/>), and an untimed song is timed as a song.
 /// What is worked out is kept by video content, for the song's words it was timed for.
 /// </summary>
-public sealed class VideoLyricsTimings(IArcanistDbContextFactory databases, DatabaseMaintenance maintenance, ILibraryStorageResolver storages, TimeProvider time)
+public sealed class VideoLyricsTimings(IArcanistDbContextFactory databases, DatabaseMaintenance maintenance, ILibraryStorageResolver storages, TimeProvider time, VideoSyncSupport videoSync)
 {
     private readonly ConcurrentDictionary<Guid, DateTime> _requested = new();
 
@@ -114,9 +114,9 @@ public sealed class VideoLyricsTimings(IArcanistDbContextFactory databases, Data
     /// Present videos on this server's disks, linked to a song with lyrics, whose audio did not match their song's
     /// with the current aligner (and never matched it: one copy of the song lining up is enough to follow it).
     /// </summary>
-    private static IQueryable<MusicVideo> Candidates(ArcanistDbContext db)
+    private IQueryable<MusicVideo> Candidates(ArcanistDbContext db)
     {
-        var version = AudioAligner.Version;
+        var version = videoSync.Version;
         return db.MusicVideos.AsNoTracking()
             .Where(v => v.MissingSince == null && v.TrackId != null && v.LibrarySource.Kind == LibrarySourceKind.Local)
             .Where(v => db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version && a.State == VideoAlignmentState.NoMatch))

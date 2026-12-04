@@ -4,18 +4,19 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Xml.Linq;
-using Arcanist.Core.Analysis;
 using Arcanist.Core.Data.Entities;
 using Arcanist.Core.Setup;
 using Arcanist.Core.Tests.Media;
 using Arcanist.Core.Tests.Scanning;
+using Arcanist.Extensibility;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Arcanist.Core.Tests.Videos;
 
 /// <summary>
 /// Music videos with a real ffmpeg: scanned next to their songs or named after them, aligned with the song's audio,
-/// streamed with the song's audio or their own (the switch keeping the timeline), prepared for HLS and uploaded.
+/// streamed with the song's audio or their own (the switch keeping the timeline), prepared for HLS and uploaded. The
+/// alignment comes from an extension, here <see cref="FakeVideoSync"/>.
 /// </summary>
 public sealed class VideoTests : IAsyncLifetime
 {
@@ -33,11 +34,9 @@ public sealed class VideoTests : IAsyncLifetime
     /// A library with a song (40 s of melody) and, next to it, its video: 5 s of a scene, the song's first 30 s,
     /// 4 s of a scene. Also a video named after the song, a live one of another performance and one of nothing here.
     /// </summary>
-    private async Task StartAsync(Action<IServiceProvider>? beforeSetup = null)
+    private async Task StartAsync(Action<IServiceProvider>? beforeSetup = null, bool sync = true)
     {
         _ffmpeg = TestFfmpeg.Require();
-        if (!AudioAligner.IsAvailable)
-            Assert.Skip("the native library has no alignment");
 
         var album = Path.Combine(_music, "Band", "Album");
         Directory.CreateDirectory(album);
@@ -61,7 +60,7 @@ public sealed class VideoTests : IAsyncLifetime
             ["Arcanist:Extensions:dlna:Enabled"] = "true",
             ["Arcanist:Dlna:Port"] = "8484",
             ["Arcanist:Extensions:subsonic:Enabled"] = "true",
-        });
+        }, services: sync ? services => services.AddSingleton<IVideoSyncProvider, FakeVideoSync>() : null);
         beforeSetup?.Invoke(_factory.Services);
         await _factory.CompleteSetupAsync(new SetupLibrary("Music", [_music]));
         _admin = await _factory.CreateAuthenticatedClientAsync();
@@ -88,6 +87,35 @@ public sealed class VideoTests : IAsyncLifetime
         var errors = process.StandardError.ReadToEnd();
         process.WaitForExit();
         Assert.True(process.ExitCode == 0, errors);
+    }
+
+    /// <summary>A file's audio as the server decodes it, one channel.</summary>
+    private (float[] Samples, int Rate) Samples(string path)
+    {
+        using var capture = new FakeVideoSyncAligner();
+        Assert.Null(Arcanist.Core.Media.FfmpegDecoder.Align(_ffmpeg, capture, VideoSyncSide.Video, path, null, Cancel));
+        return capture.Mono(VideoSyncSide.Video);
+    }
+
+    /// <summary>How alike a second of each is (1: the same wave), allowing 100 ms for the encoder's delay.</summary>
+    private static double Correlation((float[] Samples, int Rate) a, int atA, (float[] Samples, int Rate) b, int atB)
+    {
+        Assert.Equal(a.Rate, b.Rate);
+        var rate = a.Rate;
+        var best = -1.0;
+        for (var lag = -rate / 10; lag <= rate / 10; lag++)
+        {
+            double dot = 0, left = 0, right = 0;
+            for (var i = 0; i < rate; i++)
+            {
+                double x = a.Samples[atA * rate + i], y = b.Samples[atB * rate + i + lag];
+                dot += x * y;
+                left += x * x;
+                right += y * y;
+            }
+            best = Math.Max(best, dot / Math.Sqrt(left * right));
+        }
+        return best;
     }
 
     private async Task<JsonElement> VideosAsync(string query = "") =>
@@ -159,6 +187,21 @@ public sealed class VideoTests : IAsyncLifetime
         Assert.Equal(2, (await VideosAsync("?linked=false")).GetProperty("totalCount").GetInt32());
         Assert.Equal(2, (await VideosAsync($"?trackId={trackId}")).GetProperty("totalCount").GetInt32());
         Assert.Equal(1, (await VideosAsync("?search=nothing")).GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Without_a_sync_extension_videos_play_with_their_own_audio()
+    {
+        await StartAsync(sync: false);
+        var video = Named(await VideosAsync(), "Album/01 Song.mp4");
+        Assert.Equal("SIDECAR", video.GetProperty("linkMethod").GetString());
+        Assert.Equal("UNAVAILABLE", video.GetProperty("sync").GetString());
+
+        using var stream = await _admin.GetAsync(video.GetProperty("streamUrl").GetString(), HttpCompletionOption.ResponseHeadersRead, Cancel);
+        stream.EnsureSuccessStatusCode();
+        Assert.Equal("video", stream.Headers.GetValues("X-Arcanist-Video-Audio").Single());
+        var settings = await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/settings", ArcanistFactory.Json, Cancel);
+        Assert.False(settings.GetProperty("syncAvailable").GetBoolean());
     }
 
     [Fact]
@@ -269,17 +312,9 @@ public sealed class VideoTests : IAsyncLifetime
         var file = Path.Combine(_work, "mixed.mp4");
         await File.WriteAllBytesAsync(file, await mixed.Content.ReadAsByteArrayAsync(Cancel), Cancel);
 
-        // What plays in the middle is the song from the library: its audio aligns all along with the song.
-        using (var aligner = AudioAligner.Create()!)
-        {
-            Assert.Null(Arcanist.Core.Media.FfmpegDecoder.Align(_ffmpeg, aligner, AudioAligner.Video, file, null, Cancel));
-            await using (var songFile = File.OpenRead(Path.Combine(_music, "Band", "Album", "01 Song.wav")))
-                Assert.Equal(AnalyzerStatus.Ok, aligner.Decode(AudioAligner.Track, songFile, ".wav"));
-            var outcome = aligner.Finish();
-            using var result = JsonDocument.Parse(outcome.Json!);
-            Assert.InRange(result.RootElement.GetProperty("coverage").GetDouble(), 0.7, 0.92);
-        }
-
+        // What plays in the middle is the song, where the alignment put it: at second 12 of the video, its second 7.
+        var songPath = Path.Combine(_music, "Band", "Album", "01 Song.wav");
+        Assert.InRange(Correlation(Samples(file), 12, Samples(songPath), 7), 0.9, 1.01);
         HttpResponseMessage kept;
         for (var tries = 0; ; tries++)
         {
@@ -401,6 +436,7 @@ public sealed class VideoTests : IAsyncLifetime
         var settings = await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/settings", ArcanistFactory.Json, Cancel);
         Assert.Equal("TRACK", settings.GetProperty("defaultAudio").GetString());
         Assert.Equal(4, settings.GetProperty("videos").GetInt32());
+        Assert.True(settings.GetProperty("syncAvailable").GetBoolean());
 
         var set = await _admin.PutAsJsonAsync("/rest/v1/videos/settings", new
         {

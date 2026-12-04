@@ -188,6 +188,8 @@ export class LibrariesPage implements OnInit {
   protected readonly cloudSyncAvailable = signal(false);
   /** The id of Ultimate Cloud Plus while it is not running (syncing needs it); null when it runs. */
   protected readonly cloudPlus = signal<string | null>(null);
+  /** Ultimate Cloud Plus copies music videos too. */
+  protected readonly cloudVideos = signal(false);
   /**
    * Whether an S3 library can be created (Ultimate Cloud Plus and an account on the Cloud plan): the button only shows
    * when it could, and stays disabled while another library is missing (an S3 library is never the only one).
@@ -528,6 +530,7 @@ export class LibrariesPage implements OnInit {
       this.cloudSyncs.set(Object.fromEntries(result.cloudSyncs.map((s) => [s.libraryId, s])));
       this.cloudAccounts.set(result.ultimateCloudAccounts);
       this.cloudSyncAvailable.set(result.serverInfo.capabilities.includes('CLOUD_SYNC'));
+      this.cloudVideos.set(result.ultimateCloud.plus.videos);
       this.cloudPlus.set(
         result.ultimateCloud.plus.available ? null : result.ultimateCloud.plus.extensionId,
       );

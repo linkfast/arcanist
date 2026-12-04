@@ -300,6 +300,7 @@ the server uses them only while the extension runs, and answers `cloud_plus_requ
 | `ICloudPlusFeatures` | Announces the capabilities `CLOUD_SYNC`, `THIRD_PARTY_STORAGE`, `CLOUD_CONNECT` and the API feature `WISH_LIST_CLOUD_SYNC` while they are on. |
 | `ICloudSyncProvider` | Offers syncing libraries (`setLibraryCloudSync`, `syncLibraryWithCloud`) and wakes it on changes; the syncs are kept by the server (`ICloudSyncStore`). |
 | `IMyCloudUploadProvider` | Takes `uploadTracksToMyCloud`; the queue is the users' history of uploads (`IMyCloudUploadQueue`). |
+| `ICloudVideoUploadProvider` | Offers copying music videos: with a library's sync (`includeVideos`) and one by one (`uploadVideosToMyCloud`, `MY_CLOUD_VIDEO_UPLOADS`), whose queue is `IMyCloudVideoUploadQueue`. `IMusicVideos` reads the videos, their song and their alignment. |
 | `IS3LibraryPolicy` | Whether S3 libraries can be created, used and deleted. Without one there are no S3 libraries (those of a managed extension excepted). |
 | `IBackupDestinationProvider` | A kind of backup destination (`backupProviders`), with an `IBackupStore` that never overwrites. |
 | `IP2PRelayProvider` | A relay for the P2P node in place of n0's public relays (asked whenever the node's settings apply, at most a minute later). A relay the administrator chose in the panel stays. |

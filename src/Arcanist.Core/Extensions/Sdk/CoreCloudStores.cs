@@ -92,7 +92,10 @@ internal sealed class CoreCloudSyncStore(IArcanistDbContextFactory databases, Da
         WriteAsync(db => db.CloudSyncItems.Where(i => i.Id == pairingId).ExecuteDeleteAsync(cancellationToken), cancellationToken);
 
     private static CloudLibrarySync ToModel(LibraryCloudSync sync) =>
-        new(sync.LibraryId, (CloudSyncDirection)(int)sync.Mode, sync.AccountUserId, sync.DownloadSourceId, sync.Requested, sync.LastRunAt);
+        new(sync.LibraryId, (CloudSyncDirection)(int)sync.Mode, sync.AccountUserId, sync.DownloadSourceId, sync.Requested, sync.LastRunAt)
+        {
+            IncludeVideos = sync.IncludeVideos,
+        };
 
     private static CloudPairing ToModel(CloudSyncItem item) => new()
     {
@@ -127,14 +130,7 @@ internal sealed class CoreMyCloudUploadQueue(IArcanistDbContextFactory databases
     public Task SetAsync(Guid uploadId, MyCloudUploadState state, string? errorCode, string? cloudTrackId, CancellationToken cancellationToken)
     {
         var now = Now();
-        var status = state switch
-        {
-            MyCloudUploadState.Queued => UserUploadStatus.Queued,
-            MyCloudUploadState.Uploading => UserUploadStatus.Uploading,
-            MyCloudUploadState.Uploaded => UserUploadStatus.Uploaded,
-            MyCloudUploadState.AlreadyInCloud => UserUploadStatus.AlreadyInCloud,
-            _ => UserUploadStatus.Failed,
-        };
+        var status = StatusOf(state);
         return WriteAsync(db => db.UserUploads.Where(u => u.Id == uploadId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Status, status)
@@ -143,10 +139,57 @@ internal sealed class CoreMyCloudUploadQueue(IArcanistDbContextFactory databases
                 .SetProperty(u => u.UpdatedAt, now), cancellationToken), cancellationToken);
     }
 
+    internal static UserUploadStatus StatusOf(MyCloudUploadState state) => state switch
+    {
+        MyCloudUploadState.Queued => UserUploadStatus.Queued,
+        MyCloudUploadState.Uploading => UserUploadStatus.Uploading,
+        MyCloudUploadState.Uploaded => UserUploadStatus.Uploaded,
+        MyCloudUploadState.AlreadyInCloud => UserUploadStatus.AlreadyInCloud,
+        _ => UserUploadStatus.Failed,
+    };
+
     public Task FailQueuedAsync(Guid userId, string errorCode, CancellationToken cancellationToken)
     {
         var now = Now();
         return WriteAsync(db => db.UserUploads.Where(u => u.UserId == userId && u.Kind == UserUploadKind.UltimateCloud && u.Status == UserUploadStatus.Queued)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.Status, UserUploadStatus.Failed)
+                .SetProperty(u => u.ErrorCode, errorCode)
+                .SetProperty(u => u.UpdatedAt, now), cancellationToken), cancellationToken);
+    }
+}
+
+/// <summary>Music videos users send to their own Ultimate Cloud (<see cref="IMyCloudVideoUploadQueue"/>).</summary>
+internal sealed class CoreMyCloudVideoUploadQueue(IArcanistDbContextFactory databases, DatabaseMaintenance maintenance, TimeProvider time)
+    : CoreStore(databases, maintenance, time), IMyCloudVideoUploadQueue
+{
+    public Task RequeueInterruptedAsync(CancellationToken cancellationToken) =>
+        WriteAsync(db => db.UserUploads.Where(u => u.Kind == UserUploadKind.UltimateCloudVideo && u.Status == UserUploadStatus.Uploading)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Status, UserUploadStatus.Queued), cancellationToken), cancellationToken);
+
+    public Task<MyCloudVideoUpload?> NextAsync(CancellationToken cancellationToken) =>
+        ReadAsync(db => db.UserUploads.AsNoTracking()
+            .Where(u => u.Kind == UserUploadKind.UltimateCloudVideo && u.Status == UserUploadStatus.Queued && u.VideoId != null)
+            .OrderBy(u => u.CreatedAt).ThenBy(u => u.Id)
+            .Select(u => new MyCloudVideoUpload(u.Id, u.UserId, u.VideoId!.Value, u.Name))
+            .FirstOrDefaultAsync(cancellationToken));
+
+    public Task SetAsync(Guid uploadId, MyCloudUploadState state, string? errorCode, string? cloudVideoId, CancellationToken cancellationToken)
+    {
+        var now = Now();
+        var status = CoreMyCloudUploadQueue.StatusOf(state);
+        return WriteAsync(db => db.UserUploads.Where(u => u.Id == uploadId && u.Kind == UserUploadKind.UltimateCloudVideo)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.Status, status)
+                .SetProperty(u => u.ErrorCode, errorCode)
+                .SetProperty(u => u.CloudTrackId, u => cloudVideoId ?? u.CloudTrackId)
+                .SetProperty(u => u.UpdatedAt, now), cancellationToken), cancellationToken);
+    }
+
+    public Task FailQueuedAsync(Guid userId, string errorCode, CancellationToken cancellationToken)
+    {
+        var now = Now();
+        return WriteAsync(db => db.UserUploads.Where(u => u.UserId == userId && u.Kind == UserUploadKind.UltimateCloudVideo && u.Status == UserUploadStatus.Queued)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Status, UserUploadStatus.Failed)
                 .SetProperty(u => u.ErrorCode, errorCode)

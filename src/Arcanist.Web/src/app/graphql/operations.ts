@@ -2845,6 +2845,7 @@ export const CloudSyncStateFields = graphql(`
       path
       reason
     }
+    includeVideos
   }
 `);
 
@@ -2866,6 +2867,7 @@ export const CloudSyncsQuery = graphql(`
       plus {
         available
         extensionId
+        videos
       }
     }
   }
@@ -3901,6 +3903,38 @@ export const MusicVideoLyricsQuery = graphql(`
         startMs
         endMs
         text
+      }
+    }
+  }
+`);
+
+export const MyCloudVideoSupportQuery = graphql(`
+  query MyCloudVideoSupport {
+    serverInfo {
+      features
+    }
+  }
+`);
+
+export const UploadVideosToMyCloudMutation = graphql(`
+  mutation UploadVideosToMyCloud($input: UploadVideosToMyCloudInput!) {
+    uploadVideosToMyCloud(input: $input) {
+      id
+      videoId
+      status
+      errorCode
+    }
+  }
+`);
+
+export const MyCloudVideoUploadsQuery = graphql(`
+  query MyCloudVideoUploads {
+    myUploads(first: 50) {
+      items {
+        id
+        videoId
+        status
+        errorCode
       }
     }
   }

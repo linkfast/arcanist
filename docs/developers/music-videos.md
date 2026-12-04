@@ -12,6 +12,10 @@ Plus, with no paid plan needed ([`IVideoSyncProvider`](extensions.md#syncing-mus
 scanned, linked and streamed as usual with their own audio, and `sync` is `UNAVAILABLE`. Alignments already made are
 kept and used again when a provider of their version is back. `videoSettings.syncAvailable` says whether there is one.
 
+**Copies in Ultimate Cloud** (`MY_CLOUD_VIDEO_UPLOADS`, also Ultimate Cloud Plus, with the Cloud plan):
+`uploadVideosToMyCloud` sends chosen videos to the user's own account, and a library that syncs with an account
+uploading can include all its videos (`includeVideos`). Nothing is deleted on either side.
+
 ## Where videos come from
 
 - **Files in the libraries** (MP4, M4V, MKV, WebM, MOV). A video named like an audio file of its folder

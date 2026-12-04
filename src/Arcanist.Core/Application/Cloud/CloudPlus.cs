@@ -20,6 +20,8 @@ public sealed class CloudPlus(ExtensionHost extensions, IServiceProvider service
 
     public IMyCloudUploadProvider? Uploads => extensions.Active<IMyCloudUploadProvider>(services);
 
+    public ICloudVideoUploadProvider? Videos => extensions.Active<ICloudVideoUploadProvider>(services);
+
     public IS3LibraryPolicy? S3 => extensions.Active<IS3LibraryPolicy>(services);
 
     /// <summary>A relay for the P2P node in place of n0's (Ultimate Cloud's own, with the Cloud plan).</summary>

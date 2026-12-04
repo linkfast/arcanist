@@ -90,6 +90,12 @@ public static class UploadEndpoints
             .WithName("UploadTracksToMyCloud")
             .WithSummary("Sends songs of this server (at most 1000) to the user's own Ultimate Cloud library, in the background; their progress is in myUploads. Needs the DOWNLOAD permission, and for a library another server shares, its permission to download.");
 
+        rest.MapPost("/me/uploads/ultimate-cloud/videos", (UploadVideosToMyCloudInput input, MyUploadService service, CancellationToken ct) =>
+                service.UploadVideosToMyCloudAsync(input, ct))
+            .WithTags("Uploads")
+            .WithName("UploadVideosToMyCloud")
+            .WithSummary("Sends music videos of this server (at most 100) to the user's own Ultimate Cloud, in the background; their progress is in myUploads. Needs the DOWNLOAD permission, and for a library another server shares, its permission to download. Servers with MY_CLOUD_VIDEO_UPLOADS.");
+
         return rest;
     }
 }

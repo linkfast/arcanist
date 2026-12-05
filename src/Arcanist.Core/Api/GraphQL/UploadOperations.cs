@@ -40,4 +40,10 @@ public sealed partial class Mutation
     public static Task<IReadOnlyList<MyUpload>> UploadTracksToMyCloud(UploadTracksToMyCloudInput input, [FromServices] MyUploadService uploads,
         CancellationToken cancellationToken) =>
         uploads.UploadToMyCloudAsync(input, cancellationToken);
+
+    [Name("uploadVideosToMyCloud")]
+    [Description("Sends music videos of this server (at most 100) to the user's own Ultimate Cloud, in the background; their progress is in myUploads. Needs the DOWNLOAD permission, and for a library another server shares, its permission to download. Servers with MY_CLOUD_VIDEO_UPLOADS.")]
+    public static Task<IReadOnlyList<MyUpload>> UploadVideosToMyCloud(UploadVideosToMyCloudInput input, [FromServices] MyUploadService uploads,
+        CancellationToken cancellationToken) =>
+        uploads.UploadVideosToMyCloudAsync(input, cancellationToken);
 }

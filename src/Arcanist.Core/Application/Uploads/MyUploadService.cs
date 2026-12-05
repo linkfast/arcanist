@@ -20,6 +20,9 @@ public enum MyUploadKind
 
     /// <summary>A song of the catalog into the user's own Ultimate Cloud library.</summary>
     UltimateCloud,
+
+    /// <summary>A music video into the user's own Ultimate Cloud.</summary>
+    UltimateCloudVideo,
 }
 
 public enum MyUploadStatus
@@ -56,6 +59,7 @@ public enum MyUploadStatus
 /// <param name="Track">The song, when the user can see it: once catalogued, or the one sent to Ultimate Cloud.</param>
 /// <param name="ErrorCode">Why it failed: <c>download_not_allowed</c>, <c>cloud_quota_exceeded</c>, <c>unreadable</c>…</param>
 /// <param name="Source">The extension that brought the file (such as <c>youtube</c>); null when the user sent it.</param>
+/// <param name="VideoId">The music video sent to Ultimate Cloud (<see cref="MyUploadKind.UltimateCloudVideo"/>).</param>
 public sealed record MyUpload(
     Guid Id,
     MyUploadKind Kind,
@@ -68,13 +72,17 @@ public sealed record MyUpload(
     string? ErrorCode,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    string? Source = null);
+    string? Source = null,
+    Guid? VideoId = null);
 
 /// <param name="Active">How many are still processing, queued or uploading: worth asking again in a few seconds.</param>
 public sealed record MyUploadPage(IReadOnlyList<MyUpload> Items, string? NextCursor, int TotalCount, int Active);
 
 /// <param name="TrackIds">Up to 1000 songs of this server's catalog.</param>
 public sealed record UploadTracksToMyCloudInput(IReadOnlyList<Guid> TrackIds);
+
+/// <param name="VideoIds">Up to 100 music videos of this server.</param>
+public sealed record UploadVideosToMyCloudInput(IReadOnlyList<Guid> VideoIds);
 
 /// <summary>
 /// The caller's history of uploads: files they sent into libraries (and whether each is in the catalog yet) and
@@ -93,6 +101,7 @@ public sealed class MyUploadService(
     TimeProvider time)
 {
     public const int MaxTracks = 1000;
+    public const int MaxVideos = 100;
 
     public async Task<MyUploadPage> UploadsAsync(int? first, string? after, CancellationToken cancellationToken)
     {
@@ -125,7 +134,7 @@ public sealed class MyUploadService(
         return new MyUploadPage(page.Select(u => new MyUpload(u.Id, (MyUploadKind)u.Kind, (MyUploadStatus)u.Status, u.Name, u.Size, u.LibraryId,
                 u.LibraryId is { } library ? libraries.GetValueOrDefault(library) : null,
                 u.TrackId is { } track ? tracks.GetValueOrDefault(track) : null,
-                u.ErrorCode, u.CreatedAt, u.UpdatedAt, u.Source)).ToList(),
+                u.ErrorCode, u.CreatedAt, u.UpdatedAt, u.Source, u.VideoId)).ToList(),
             next, total, active);
     }
 
@@ -225,6 +234,71 @@ public sealed class MyUploadService(
         return rows.Select(u => new MyUpload(u.Id, (MyUploadKind)u.Kind, (MyUploadStatus)u.Status, u.Name, u.Size, u.LibraryId,
             u.LibraryId is { } library ? libraries.GetValueOrDefault(library) : null, tracks.GetValueOrDefault(u.TrackId!.Value), u.ErrorCode,
             u.CreatedAt, u.UpdatedAt, u.Source)).ToList();
+    }
+
+    /// <summary>
+    /// Queues music videos for the caller's own Ultimate Cloud, as <see cref="UploadToMyCloudAsync"/> does songs. One
+    /// already on its way is not queued twice: its row is returned.
+    /// </summary>
+    public async Task<IReadOnlyList<MyUpload>> UploadVideosToMyCloudAsync(UploadVideosToMyCloudInput input, CancellationToken cancellationToken)
+    {
+        var access = guard.Permission(Permissions.Download);
+        if (!server.Enabled)
+            throw new ArcanistException.Conflict(ErrorCodes.CloudDisabled);
+        var uploads = services.GetRequiredService<Cloud.CloudPlus>().Videos ?? throw new ArcanistException.Conflict(ErrorCodes.CloudPlusRequired);
+        if (accounts.TierOf(access.UserId) == CloudTier.None)
+            throw new ArcanistException.Conflict(ErrorCodes.CloudNotLinked);
+        if (input.VideoIds is not { Count: > 0 and <= MaxVideos })
+            throw ArcanistException.Field("videoIds", ErrorCodes.InvalidFormat);
+
+        var ids = input.VideoIds.Distinct().ToList();
+        var videos = await catalog.VisibleVideos(access).AsNoTracking()
+            .Where(v => ids.Contains(v.Id))
+            .Select(v => new { v.Id, v.Title, v.Size, v.TrackId, v.LibrarySource.Kind, v.LibrarySource.Location, v.LibrarySource.LibraryId })
+            .ToDictionaryAsync(v => v.Id, cancellationToken);
+        if (videos.Count != ids.Count)
+            throw new ArcanistException.NotFound();
+        var remotes = videos.Values.Where(v => v.Kind == LibrarySourceKind.Peer && Guid.TryParse(v.Location, out _)).Select(v => Guid.Parse(v.Location)).Distinct().ToList();
+        var downloadable = (await db.P2PRemotes.AsNoTracking().Where(r => remotes.Contains(r.Id)).Select(r => new { r.Id, r.Rules }).ToListAsync(cancellationToken))
+            .Where(r => r.Rules.AllowDownload).Select(r => r.Id).ToHashSet();
+        var waiting = await db.UserUploads.AsNoTracking()
+            .Where(u => u.UserId == access.UserId && u.Kind == UserUploadKind.UltimateCloudVideo && u.VideoId != null && ids.Contains(u.VideoId.Value)
+                        && (u.Status == UserUploadStatus.Queued || u.Status == UserUploadStatus.Uploading))
+            .ToListAsync(cancellationToken);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        var rows = new List<UserUpload>();
+        foreach (var id in ids)
+        {
+            if (waiting.FirstOrDefault(u => u.VideoId == id) is { } already)
+            {
+                rows.Add(already);
+                continue;
+            }
+
+            var video = videos[id];
+            var allowed = video.Kind != LibrarySourceKind.Peer || (Guid.TryParse(video.Location, out var remote) && downloadable.Contains(remote));
+            var row = new UserUpload
+            {
+                UserId = access.UserId, Kind = UserUploadKind.UltimateCloudVideo, Name = Cut(video.Title), VideoId = id, TrackId = video.TrackId,
+                LibraryId = video.LibraryId, Size = video.Size, CreatedAt = now, UpdatedAt = now,
+                Status = allowed ? UserUploadStatus.Queued : UserUploadStatus.Failed,
+                ErrorCode = allowed ? null : ErrorCodes.DownloadNotAllowed,
+            };
+            db.UserUploads.Add(row);
+            rows.Add(row);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        uploads.Wake();
+
+        var tracks = await catalog.VisibleTracksAsync(access, rows.Where(r => r.TrackId is not null).Select(r => r.TrackId!.Value).Distinct().ToList(),
+            cancellationToken);
+        var libraryIds = rows.Where(r => r.LibraryId is not null).Select(r => r.LibraryId!.Value).Distinct().ToList();
+        var libraries = await db.Libraries.AsNoTracking().Where(l => libraryIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken);
+        return rows.Select(u => new MyUpload(u.Id, (MyUploadKind)u.Kind, (MyUploadStatus)u.Status, u.Name, u.Size, u.LibraryId,
+            u.LibraryId is { } library ? libraries.GetValueOrDefault(library) : null, u.TrackId is { } track ? tracks.GetValueOrDefault(track) : null,
+            u.ErrorCode, u.CreatedAt, u.UpdatedAt, u.Source, u.VideoId)).ToList();
     }
 
     /// <summary>

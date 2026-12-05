@@ -263,6 +263,7 @@
               [state]="cloudSyncs()[library.id]"
               [available]="cloudSyncAvailable()"
               [plusMissing]="cloudPlus()"
+              [videos]="cloudVideos()"
               [accounts]="cloudAccounts()"
               (changed)="cloudSyncChanged($event)"
             />

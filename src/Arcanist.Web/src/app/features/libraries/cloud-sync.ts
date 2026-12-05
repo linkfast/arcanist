@@ -7,6 +7,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmProgressImports } from '@spartan-ng/helm/progress';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { ApiError } from '../../core/api/rest';
 import { Gql } from '../../core/graphql/gql.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
@@ -41,6 +42,7 @@ import { DateTimePipe, RelativeTimePipe } from '../../shared/format';
     HlmNativeSelectImports,
     HlmProgressImports,
     HlmSpinnerImports,
+    HlmSwitchImports,
     TranslatePipe,
     DateTimePipe,
     RelativeTimePipe,
@@ -112,6 +114,17 @@ import { DateTimePipe, RelativeTimePipe } from '../../shared/format';
                 <option hlmNativeSelectOption [value]="source.id">{{ source.location }}</option>
               }
             </hlm-native-select>
+          </label>
+        }
+
+        @if (videos() && (mode() === 'UPLOAD' || mode() === 'BOTH')) {
+          <label class="flex items-center gap-2 text-xs">
+            <hlm-switch
+              [checked]="state()?.includeVideos ?? false"
+              [disabled]="busy()"
+              (checkedChange)="setIncludeVideos($event)"
+            />
+            {{ 'cloudSync.includeVideos' | t }}
           </label>
         }
 
@@ -202,6 +215,8 @@ export class CloudSyncPanel {
   /** Ultimate Cloud Plus's id while it is not running: syncing is its, so nothing syncs. */
   readonly plusMissing = input<string | null>(null);
   readonly accounts = input<CloudAccount[]>([]);
+  /** Ultimate Cloud Plus copies music videos too (older versions do not). */
+  readonly videos = input(false);
   /** Chosen while the sync is off, for when it is turned on. */
   private readonly chosen = signal<string | null | undefined>(undefined);
   readonly changed = output<SyncState>();
@@ -248,10 +263,15 @@ export class CloudSyncPanel {
         : this.i18n.error(code);
   }
 
+  protected setIncludeVideos(includeVideos: boolean): Promise<void> {
+    return this.setMode(this.mode(), undefined, this.account(), includeVideos);
+  }
+
   protected async setMode(
     mode: CloudSyncMode,
     downloadSourceId?: string,
     accountUserId: string | null = this.account(),
+    includeVideos?: boolean,
   ): Promise<void> {
     await this.run(
       async () =>
@@ -262,6 +282,8 @@ export class CloudSyncPanel {
               mode,
               downloadSourceId: downloadSourceId ?? this.state()?.downloadSourceId ?? null,
               accountUserId,
+              // Absent: it stays as it was.
+              includeVideos,
             },
           })
         ).setLibraryCloudSync,

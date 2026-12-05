@@ -54,7 +54,8 @@ public sealed record AddUltimateCloudLibraryInput(UltimateCloudCollection Collec
 /// <param name="Installed">It is installed in this server.</param>
 /// <param name="Available">It runs: its features can be used (with the Cloud plan).</param>
 /// <param name="ExtensionId">Its id in the marketplace, to install it.</param>
-public sealed record UltimateCloudPlusStatus(bool Installed, bool Available, string ExtensionId);
+/// <param name="Videos">It copies music videos too (older versions do not).</param>
+public sealed record UltimateCloudPlusStatus(bool Installed, bool Available, string ExtensionId, bool Videos = false);
 
 /// <summary>The Ultimate Cloud account linked to this server, and what it enables.</summary>
 /// <param name="Account">The account's user name or email.</param>
@@ -215,7 +216,7 @@ public sealed class UltimateCloudService(
                 Enum.TryParse<UltimateCloudCollection>(s.Location, out var collection) ? collection : UltimateCloudCollection.Library))
             .OrderBy(l => l.Name)
             .ToList(),
-            new UltimateCloudPlusStatus(plus.Installed, plus.Available, CloudPlus.ExtensionId),
+            new UltimateCloudPlusStatus(plus.Installed, plus.Available, CloudPlus.ExtensionId, plus.Videos is not null),
             account.Enabled,
             await ServicesAsync(cancellationToken));
     }

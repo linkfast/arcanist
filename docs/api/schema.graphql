@@ -3170,6 +3170,7 @@ type UltimateCloudPlusStatus {
   installed: Boolean!
   available: Boolean!
   extensionId: String!
+  videos: Boolean!
 }
 
 type UltimateCloudServices {
@@ -3263,6 +3264,7 @@ type LibraryCloudSyncState {
   failed: Int!
   errorCode: String
   failures: [CloudSyncFailure!]!
+  includeVideos: Boolean!
 }
 
 enum CloudSyncMode {
@@ -3364,11 +3366,13 @@ type MyUpload {
   createdAt: DateTime!
   updatedAt: DateTime!
   source: String
+  videoId: ID
 }
 
 enum MyUploadKind {
   LIBRARY
   ULTIMATE_CLOUD
+  ULTIMATE_CLOUD_VIDEO
 }
 
 type ServerInfo {
@@ -3434,6 +3438,7 @@ enum ApiFeature {
   LYRICS_READINGS
   LYRICS_TRANSLATION
   TRACK_UPLOADER
+  MY_CLOUD_VIDEO_UPLOADS
 }
 
 type LegalTerms {
@@ -4025,6 +4030,8 @@ type Mutation {
   clearMyUploads: Int!
   "Sends songs of this server (at most 1000) to the user's own Ultimate Cloud library, in the background; their progress is in myUploads. Needs the DOWNLOAD permission, and for a library another server shares, its permission to download."
   uploadTracksToMyCloud(input: UploadTracksToMyCloudInput!): [MyUpload!]!
+  "Sends music videos of this server (at most 100) to the user's own Ultimate Cloud, in the background; their progress is in myUploads. Needs the DOWNLOAD permission, and for a library another server shares, its permission to download. Servers with MY_CLOUD_VIDEO_UPLOADS."
+  uploadVideosToMyCloud(input: UploadVideosToMyCloudInput!): [MyUpload!]!
   "Requires MANAGE_USERS and a recent authentication."
   createUser(input: CreateUserInput!): UserAccount!
   "Requires MANAGE_USERS and a recent authentication."
@@ -4839,6 +4846,7 @@ input SetLibraryCloudSyncInput {
   mode: CloudSyncMode!
   downloadSourceId: ID
   accountUserId: ID
+  includeVideos: Boolean
 }
 
 input UltimateCloudServicesInput {
@@ -4859,6 +4867,10 @@ input SetUploadSettingsInput {
 
 input UploadTracksToMyCloudInput {
   trackIds: [ID!]!
+}
+
+input UploadVideosToMyCloudInput {
+  videoIds: [ID!]!
 }
 
 input CreateUserInput {

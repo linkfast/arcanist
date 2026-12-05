@@ -271,11 +271,14 @@ public sealed class UltimateCloudTests : IAsyncDisposable
             "mutation($id: ID!) { setLibraryCloudSync(libraryId: $id, input: { mode: UPLOAD }) { mode } }", new { id = libraryId })).ErrorCode());
         Assert.Equal("cloud_plus_required", (await admin.GraphQLAsync(
             "mutation($t: [ID!]!) { uploadTracksToMyCloud(input: { trackIds: $t }) { status } }", new { t = new[] { Guid.NewGuid() } })).ErrorCode());
+        Assert.Equal("cloud_plus_required", (await admin.GraphQLAsync(
+            "mutation($v: [ID!]!) { uploadVideosToMyCloud(input: { videoIds: $v }) { status } }", new { v = new[] { Guid.NewGuid() } })).ErrorCode());
         var s3 = (await admin.GraphQLAsync("query { s3LibraryAvailability { canCreate errorCode } }")).GetProperty("data").GetProperty("s3LibraryAvailability");
         Assert.Equal((false, "cloud_plus_required"), (s3.GetProperty("canCreate").GetBoolean(), s3.GetProperty("errorCode").GetString()));
         var features = (await admin.GetFromJsonAsync<JsonElement>("/rest/v1/server-info", ArcanistFactory.Json, TestContext.Current.CancellationToken))
             .GetProperty("features").EnumerateArray().Select(f => f.GetString()).ToList();
         Assert.DoesNotContain("MY_CLOUD_UPLOADS", features);
+        Assert.DoesNotContain("MY_CLOUD_VIDEO_UPLOADS", features);
         Assert.DoesNotContain("WISH_LIST_CLOUD_SYNC", features);
     }
 

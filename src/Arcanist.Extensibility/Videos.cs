@@ -69,3 +69,75 @@ public interface IVideoSyncAligner : IDisposable
     /// <summary>Aligns both sides; called once.</summary>
     VideoSyncResult Finish();
 }
+
+// —— The libraries' music videos, for extensions ——
+
+/// <summary>A music video of a library: a present file.</summary>
+/// <param name="FolderId">The library folder it is in.</param>
+/// <param name="Path">Relative to its folder.</param>
+/// <param name="ContentHash">The server's hash of the file: it changes when the file does.</param>
+public sealed record LibraryVideo(
+    Guid Id,
+    Guid LibraryId,
+    Guid FolderId,
+    LibraryFolderKind FolderKind,
+    string Path,
+    string ContentHash,
+    long Size,
+    string Title,
+    string? Artist,
+    int DurationMs,
+    int? Width,
+    int? Height,
+    bool IsLive);
+
+/// <summary>Whether a music video plays with its song's audio.</summary>
+public enum LibraryVideoSync
+{
+    /// <summary>Not aligned yet.</summary>
+    Pending,
+
+    /// <summary>Aligned: the segments say where it plays the song.</summary>
+    Ready,
+
+    /// <summary>Aligned, but it does not play this recording: it keeps its own audio.</summary>
+    NoMatch,
+
+    /// <summary>It cannot be aligned (no song, or nothing here aligns videos).</summary>
+    Unavailable,
+}
+
+/// <summary>A stretch of a video and whose audio plays in it with the song's audio on.</summary>
+/// <param name="TrackStartMs">Where the song is when the stretch starts (from the track).</param>
+/// <param name="Rate">Song seconds per video second (from the track).</param>
+public sealed record LibraryVideoSegment(int VideoStartMs, int VideoEndMs, bool FromTrack, int? TrackStartMs, double? Rate, double? Similarity);
+
+/// <summary>A music video with the song it shows and how their audio lines up.</summary>
+/// <param name="Song">The copy of its song the server uses; null when it has none (or only part of a CUE album).</param>
+/// <param name="Coverage">Share of the video that plays the song (0–1), when <paramref name="Sync"/> is Ready.</param>
+/// <param name="Segments">Covering the video in order, when <paramref name="Sync"/> is Ready; empty otherwise.</param>
+public sealed record LibraryVideoDetails(
+    LibraryVideo Video,
+    LibrarySong? Song,
+    LibraryVideoSync Sync,
+    double? Coverage,
+    IReadOnlyList<LibraryVideoSegment> Segments);
+
+/// <summary>The server's music videos. Get it from the services (<c>IMusicVideos</c>). It does not check permissions.</summary>
+public interface IMusicVideos
+{
+    /// <summary>The videos a library has in its folders on this server.</summary>
+    Task<IReadOnlyList<LibraryVideo>> VideosAsync(Guid libraryId, CancellationToken cancellationToken);
+
+    /// <summary>One video (any kind of folder), when it is present.</summary>
+    Task<LibraryVideo?> VideoAsync(Guid videoId, CancellationToken cancellationToken);
+
+    Task<LibraryVideoDetails> DetailsAsync(LibraryVideo video, CancellationToken cancellationToken);
+
+    /// <summary>The video's file on this server's disk (a temporary copy when it is elsewhere).</summary>
+    /// <exception cref="SongUnavailableException">It cannot be read.</exception>
+    Task<LocalSongFile> OpenAsync(LibraryVideo video, CancellationToken cancellationToken);
+
+    /// <summary>The frame the server shows for it, when it has one of at most <paramref name="maxBytes"/>.</summary>
+    Task<SongArtwork?> PosterAsync(Guid videoId, long maxBytes, CancellationToken cancellationToken);
+}

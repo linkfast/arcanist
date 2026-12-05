@@ -22,6 +22,7 @@ public sealed record CloudSyncRun(string Phase, int Done, int Total);
 /// <param name="ErrorCode">Why the last run stopped early: <c>cloud_sync_unavailable</c> (no Cloud plan), <c>cloud_quota_exceeded</c>, <c>cloud_tool_missing</c>…</param>
 /// <param name="Failures">The first 50 songs that failed; they are tried again on each run.</param>
 /// <param name="AccountUserId">Whose account it syncs with: an administrator's own; the server's when null.</param>
+/// <param name="IncludeVideos">Uploading also copies the library's music videos.</param>
 public sealed record LibraryCloudSyncState(
     Guid LibraryId,
     CloudSyncMode Mode,
@@ -36,11 +37,13 @@ public sealed record LibraryCloudSyncState(
     int LocalOnly,
     int Failed,
     string? ErrorCode,
-    IReadOnlyList<CloudSyncFailure> Failures);
+    IReadOnlyList<CloudSyncFailure> Failures,
+    bool IncludeVideos = false);
 
 /// <param name="DownloadSourceId">The library folder downloads go to; its first folder by default.</param>
 /// <param name="AccountUserId">Sync with the caller's own account (their id; it needs the Cloud plan); with the server's when null.</param>
-public sealed record SetLibraryCloudSyncInput(CloudSyncMode Mode, Guid? DownloadSourceId, Guid? AccountUserId = null);
+/// <param name="IncludeVideos">Uploading also copies the library's music videos; kept as it was when null (off at first).</param>
+public sealed record SetLibraryCloudSyncInput(CloudSyncMode Mode, Guid? DownloadSourceId, Guid? AccountUserId = null, bool? IncludeVideos = null);
 
 /// <summary>
 /// Syncing libraries with the linked Ultimate Cloud account (Cloud plan). Administrators only: it sends the
@@ -86,6 +89,9 @@ public sealed class CloudSyncService(ArcanistDbContext db, AccessGuard guard, IC
                 && await db.LibraryCloudSyncs.AnyAsync(s => s.LibraryId != libraryId && s.AccountUserId == input.AccountUserId
                                                             && (s.Mode == CloudSyncMode.Download || s.Mode == CloudSyncMode.Both), cancellationToken))
                 throw ArcanistException.Field("mode", ErrorCodes.CloudSyncDownloadTaken);
+            // An Ultimate Cloud Plus from before music videos would not copy them.
+            if (input.IncludeVideos == true && plus.Videos is null)
+                throw new ArcanistException.Conflict(ErrorCodes.CloudPlusRequired);
         }
 
         var sync = await db.LibraryCloudSyncs.SingleOrDefaultAsync(s => s.LibraryId == libraryId, cancellationToken);
@@ -104,6 +110,7 @@ public sealed class CloudSyncService(ArcanistDbContext db, AccessGuard guard, IC
 
         sync.Mode = input.Mode;
         sync.DownloadSourceId = input.DownloadSourceId;
+        sync.IncludeVideos = input.IncludeVideos ?? sync.IncludeVideos;
         sync.Requested = input.Mode != CloudSyncMode.Off;
         await db.SaveChangesAsync(cancellationToken);
         plus.Sync?.Wake();
@@ -156,7 +163,8 @@ public sealed class CloudSyncService(ArcanistDbContext db, AccessGuard guard, IC
                 Count(id, CloudSyncItemStatus.LocalOnly),
                 Count(id, CloudSyncItemStatus.Failed),
                 sync?.ErrorCode,
-                failures.Where(f => f.LibraryId == id).Take(50).Select(f => new CloudSyncFailure(f.Title, f.Path, f.Reason ?? ErrorCodes.Interrupted)).ToList());
+                failures.Where(f => f.LibraryId == id).Take(50).Select(f => new CloudSyncFailure(f.Title, f.Path, f.Reason ?? ErrorCodes.Interrupted)).ToList(),
+                sync?.IncludeVideos ?? false);
         }).ToList();
     }
 }

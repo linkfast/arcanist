@@ -137,6 +137,38 @@ public sealed class VideoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Extensions_read_a_videos_file_song_and_alignment()
+    {
+        await StartAsync();
+        var sidecar = Named(await VideosAsync(), "Album/01 Song.mp4");
+        var id = sidecar.GetProperty("id").GetGuid();
+        await AlignedAsync(id.ToString());
+
+        var videos = _factory.Services.GetRequiredService<IMusicVideos>();
+        var library = (await _factory.Services.GetRequiredService<IMusicLibraries>().ListAsync(Cancel)).Single();
+        var all = await videos.VideosAsync(library.Id, Cancel);
+        Assert.Equal(4, all.Count);
+        var video = all.Single(v => v.Id == id);
+        Assert.Equal(video, await videos.VideoAsync(id, Cancel));
+
+        var details = await videos.DetailsAsync(video, Cancel);
+        Assert.Equal(LibraryVideoSync.Ready, details.Sync);
+        Assert.Equal("Song", details.Song!.Title);
+        Assert.Equal([false, true, false], details.Segments.Select(s => s.FromTrack));
+        Assert.NotNull(details.Segments[1].TrackStartMs);
+        Assert.Null(details.Segments[0].TrackStartMs);
+        Assert.InRange(details.Coverage!.Value, 0.7, 0.9);
+
+        await using (var file = await videos.OpenAsync(video, Cancel))
+            Assert.Equal(video.Size, new FileInfo(file.Path).Length);
+        Assert.NotNull(await videos.PosterAsync(id, 2 * 1024 * 1024, Cancel));
+
+        // One with no song has none to report.
+        var nothing = await videos.DetailsAsync(all.Single(v => v.Path.EndsWith("Nothing.mp4", StringComparison.Ordinal)), Cancel);
+        Assert.Equal((LibraryVideoSync.Unavailable, null, 0), (nothing.Sync, nothing.Song, nothing.Segments.Count));
+    }
+
+    [Fact]
     public async Task The_video_encoders_of_the_real_ffmpeg_are_found()
     {
         await StartAsync();

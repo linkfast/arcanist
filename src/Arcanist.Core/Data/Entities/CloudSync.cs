@@ -25,6 +25,9 @@ public sealed class LibraryCloudSync
     /// <summary>The library folder downloads go to (its first local folder when null).</summary>
     public Guid? DownloadSourceId { get; set; }
 
+    /// <summary>Uploading also copies the library's music videos.</summary>
+    public bool IncludeVideos { get; set; }
+
     public DateTime? LastRunAt { get; set; }
 
     /// <summary>Why the last run stopped early, as an <c>ErrorCodes</c> value.</summary>

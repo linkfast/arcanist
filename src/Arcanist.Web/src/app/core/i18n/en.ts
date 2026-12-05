@@ -2489,7 +2489,9 @@ export const en: Dictionary = {
       matching: 'Comparing…',
       uploading: 'Uploading…',
       downloading: 'Downloading…',
+      videos: 'Uploading music videos…',
     },
+    includeVideos: 'Include music videos',
     queued: 'Sync queued',
     lastRun: 'Synced {when}',
     counts:
@@ -3970,6 +3972,16 @@ export const en: Dictionary = {
       show: 'Show the lyrics over the video',
     },
     realign: 'Sync again',
+    cloud: {
+      send: 'Send to my Ultimate Cloud',
+      status: {
+        QUEUED: 'Queued',
+        UPLOADING: 'Uploading…',
+        UPLOADED: 'In your Ultimate Cloud',
+        ALREADY_IN_CLOUD: 'Already in your Ultimate Cloud',
+        FAILED: 'Not sent',
+      },
+    },
     realigning: 'It will be synced again shortly.',
     delete: 'Delete',
     deleteConfirm: "Move this music video to its library's trash? The song is not touched.",

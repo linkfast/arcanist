@@ -46,10 +46,24 @@ public sealed class FakeUltimateCloud : HttpMessageHandler
     /// <summary>Every recorded play, with the account it was recorded for.</summary>
     public ConcurrentQueue<(string Account, string AcoustId)> PlaysBy { get; } = new();
 
-    /// <summary>A call of server audio as an Ultimate Connect device (registering, heartbeats, states, going offline).</summary>
-    public sealed record ConnectCall(string Account, string DeviceId, string Operation, JsonNode? Variables);
+    /// <summary>A call of server audio as an Ultimate Wave device (registering, heartbeats, states, going offline) and where it went.</summary>
+    public sealed record ConnectCall(string Account, string DeviceId, string Operation, JsonNode? Variables, string Url);
 
     public ConcurrentQueue<ConnectCall> ConnectCalls { get; } = new();
+
+    /// <summary>What <c>waveRelay</c> names: the Wave service, or null while the API hosts the relay.</summary>
+    public string? WaveRelayUrl { get; set; }
+
+    /// <summary>Whether the API has the <c>waveRelay</c> query (servers from before the Wave service do not).</summary>
+    public bool HasWaveRelay { get; set; } = true;
+
+    /// <summary><c>waveRelay</c> fails as an unexpected server error does.</summary>
+    public bool WaveRelayFails { get; set; }
+
+    /// <summary>How many times <c>waveRelay</c> was asked.</summary>
+    public int WaveRelayQueries => _waveRelayQueries;
+
+    private int _waveRelayQueries;
 
     /// <summary>The servers' nodes each account registered.</summary>
     public ConcurrentQueue<(string Account, string NodeId)> RegisteredBy { get; } = new();
@@ -122,7 +136,8 @@ public sealed class FakeUltimateCloud : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
 
-        if (url == ApiUrl)
+        var relayed = WaveRelayUrl is not null && url == WaveRelayUrl.TrimEnd('/') + "/graphql";
+        if (url == ApiUrl || relayed)
         {
             var query = JsonNode.Parse(body)!["query"]!.GetValue<string>();
             Api.Enqueue((query.Contains("touchSyncedDevice") ? "touch" : "plan", request, body));
@@ -145,9 +160,22 @@ public sealed class FakeUltimateCloud : HttpMessageHandler
             var account = AccountOf(request);
             var plan = Plans.GetValueOrDefault(account) ?? Plan;
             var connect = new[] { "touchSyncedDevice", "connectHeartbeat", "publishPlaybackState", "goOfflineForConnect" }.FirstOrDefault(query.Contains);
+            // The Wave service has only Wave's operations: no database, so no devices to register.
+            if (relayed)
+                Assert.Contains(connect, new[] { "connectHeartbeat", "publishPlaybackState", "goOfflineForConnect" });
+            if (query.Contains("waveRelay"))
+            {
+                Interlocked.Increment(ref _waveRelayQueries);
+                if (WaveRelayFails)
+                    return Json(new { errors = new[] { new { message = "Unexpected Execution Error" } } });
+                return HasWaveRelay
+                    ? Json(new { data = new { waveRelay = new { url = WaveRelayUrl } } })
+                    : Json(new { errors = new[] { new { message = "The field `waveRelay` does not exist on the type `Query`." } } });
+            }
+
             if (connect is not null && request.Headers.GetValues("X-Client-App").Single() == "arcanist-server-audio")
                 ConnectCalls.Enqueue(new ConnectCall(account, request.Headers.GetValues("X-Device-Id").Single(), connect,
-                    JsonNode.Parse(body)!["variables"]?.DeepClone()));
+                    JsonNode.Parse(body)!["variables"]?.DeepClone(), url));
             if (query.Contains("connectHeartbeat"))
                 return Json(new { data = new { connectHeartbeat = true } });
             if (query.Contains("publishPlaybackState"))

@@ -15,7 +15,7 @@ namespace Arcanist.Core.Tests.Cloud;
 /// <summary>
 /// Ultimate Cloud's subscriptions, as far as Arcanist uses them: a WebSocket speaking <c>graphql-transport-ws</c> that
 /// acknowledges the connection, takes the <c>cloudLibraryChanged</c> and <c>deviceCommands</c> subscriptions and sends
-/// what a test publishes.
+/// what a test publishes. A second one plays the Wave service.
 /// </summary>
 public sealed class FakeCloudEvents : IAsyncDisposable
 {
@@ -28,8 +28,13 @@ public sealed class FakeCloudEvents : IAsyncDisposable
     /// <summary>The <c>connection_init</c> payloads received.</summary>
     public ConcurrentQueue<JsonNode?> Inits { get; } = new();
 
-    public string Url => _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()
-        .Replace("http://", "ws://") + "/graphql";
+    public string Url => HttpUrl.Replace("http://", "ws://") + "/graphql";
+
+    /// <summary>Its address, as <c>waveRelay</c> would give it.</summary>
+    public string HttpUrl => _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+
+    /// <summary>Refuses every <c>connection_init</c>, closing the socket as Ultimate Wave does.</summary>
+    public bool Refuse { get; set; }
 
     public bool Subscribed => _connections.Values.Any(c => c.Subscriptions.Values.Any(q => q.Contains("cloudLibraryChanged")));
 
@@ -69,6 +74,12 @@ public sealed class FakeCloudEvents : IAsyncDisposable
                 {
                     case "connection_init":
                         Inits.Enqueue(message["payload"]?.DeepClone());
+                        if (Refuse)
+                        {
+                            await socket.CloseOutputAsync((WebSocketCloseStatus)4403, "Invalid or expired token.", cancellationToken);
+                            break;
+                        }
+
                         _connections[socket] = (new ConcurrentDictionary<string, string>(), message["payload"]?["deviceId"]?.GetValue<string>());
                         await SendAsync(socket, new { type = "connection_ack" }, cancellationToken);
                         break;

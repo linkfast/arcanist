@@ -66,6 +66,14 @@ public static class FrontendEndpoints
             .WithName("SetDefaultFrontend")
             .WithSummary("Serves this web player at /. Administrators only, with a recent authentication.");
 
+        frontends.MapPut("/{id}/packs/{packId}", (string id, string packId, FrontendService service, CancellationToken ct) => service.StorePackAsync(id, packId, ct))
+            .WithName("StoreFrontendPack")
+            .WithSummary("Keeps on this server a copy of a pack the web player declares, downloading it in the background (or bringing it up to date); the player gets it from `_packs/<packId>/`. Administrators only, with a recent authentication.");
+
+        frontends.MapDelete("/{id}/packs/{packId}", (string id, string packId, FrontendService service, CancellationToken ct) => service.RemovePackAsync(id, packId, ct))
+            .WithName("RemoveFrontendPack")
+            .WithSummary("Stops the download of a web player's pack and deletes the server's copy. Administrators only, with a recent authentication.");
+
         frontends.MapDelete("/{id}", async (string id, FrontendService service, CancellationToken ct) =>
             {
                 await service.UninstallAsync(id, ct);

@@ -28,6 +28,9 @@ public sealed class ArcanistPaths
 
     public string Frontends => Path.Combine(Root, "frontends");
 
+    /// <summary>Copies of the packs web players declare, kept when an administrator asks for it.</summary>
+    public string FrontendPacks => Path.Combine(Root, "frontend-packs");
+
     public string Extensions => Path.Combine(Root, "extensions");
 
     public string Logs => Path.Combine(Root, "logs");

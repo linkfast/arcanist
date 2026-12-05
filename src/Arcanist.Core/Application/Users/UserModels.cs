@@ -18,7 +18,7 @@ public enum Permission
     /// <summary>Add music to the libraries the user can access (uploads, and migrating an app's library).</summary>
     Upload,
 
-    /// <summary>Play on the server's own audio output (server audio), from "play to" and Ultimate Connect.</summary>
+    /// <summary>Play on the server's own audio output (server audio), from "play to" and Ultimate Wave.</summary>
     PlayOnServer,
 
     /// <summary>Sees everyone's wish lists, not only their own.</summary>

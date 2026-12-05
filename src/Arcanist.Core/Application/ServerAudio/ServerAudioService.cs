@@ -16,10 +16,10 @@ namespace Arcanist.Core.Application.ServerAudio;
 /// <param name="DeviceId">The device chosen; the system's default when null.</param>
 /// <param name="Device">The device open now, if any.</param>
 /// <param name="DeviceError">Why no device is open (unplugged, taken by another program, none in a container).</param>
-/// <param name="Name">The name it shows in "play to" and Ultimate Connect.</param>
+/// <param name="Name">The name it shows in "play to" and Ultimate Wave.</param>
 /// <param name="CustomName">The name chosen by an administrator; null for the default.</param>
 /// <param name="Volume">0–100.</param>
-/// <param name="ConnectAccounts">The linked Ultimate Cloud accounts it is an Ultimate Connect device of now.</param>
+/// <param name="ConnectAccounts">The linked Ultimate Cloud accounts it is an Ultimate Wave device of now.</param>
 public sealed record ServerAudioStatus(
     bool Enabled,
     bool Available,
@@ -173,7 +173,7 @@ public sealed class ServerAudioService(AccessGuard guard, CatalogService catalog
         return await StateAsync(access, cancellationToken);
     }
 
-    /// <summary>Mutes or unmutes it; for Ultimate Connect, whose controllers have their own button.</summary>
+    /// <summary>Mutes or unmutes it; for Ultimate Wave, whose controllers have their own button.</summary>
     internal async Task SetMutedAsync(UserAccess access, bool muted, CancellationToken cancellationToken)
     {
         Require(access, await Player.SnapshotAsync(cancellationToken), control: true);

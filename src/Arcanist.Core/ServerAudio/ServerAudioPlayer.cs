@@ -13,9 +13,9 @@ using ServerAudioExtension = Arcanist.Core.Extensions.ServerAudio.ServerAudioExt
 namespace Arcanist.Core.ServerAudio;
 
 /// <param name="DeviceId">The output device; the system's default when null (or when it is gone).</param>
-/// <param name="Name">The name it shows in "play to" and Ultimate Connect; <c>Arcanist (machine)</c> when null.</param>
+/// <param name="Name">The name it shows in "play to" and Ultimate Wave; <c>Arcanist (machine)</c> when null.</param>
 /// <param name="Volume">0–100, kept across restarts.</param>
-/// <param name="ConnectDeviceId">Its id as an Ultimate Connect device, created once.</param>
+/// <param name="ConnectDeviceId">Its id as an Ultimate Wave device, created once.</param>
 internal sealed record ServerAudioConfig(string? DeviceId, string? Name, int Volume, bool Muted, Guid ConnectDeviceId)
 {
     public static ServerAudioConfig Default => new(null, null, 70, false, Guid.Empty);
@@ -66,7 +66,7 @@ internal sealed record ServerAudioSnapshot(
 /// Server audio: one queue played on an audio device of the server, through the native player. It opens the chosen
 /// device while the extension is on, hands the player the current item and the next one ahead (so tracks follow with
 /// no gap), follows it a few times a second, moves on as items end and records each play for the user who started the
-/// queue. Every change goes through one gate; <see cref="Changed"/> tells Ultimate Connect.
+/// queue. Every change goes through one gate; <see cref="Changed"/> tells Ultimate Wave.
 /// </summary>
 internal sealed class ServerAudioPlayer(
     IServerAudioOutput output,

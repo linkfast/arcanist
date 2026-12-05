@@ -1450,6 +1450,27 @@ type Frontend {
   installedAt: DateTime!
   openSource: Boolean!
   blocked: Boolean!
+  packs: [FrontendPackStatus!]
+}
+
+type FrontendPackStatus {
+  id: String!
+  name: String!
+  description: String
+  url: String!
+  state: FrontendPackState!
+  files: Int!
+  totalFiles: Int!
+  bytes: Long!
+  totalBytes: Long!
+  error: String
+}
+
+enum FrontendPackState {
+  NOT_STORED
+  DOWNLOADING
+  STORED
+  FAILED
 }
 
 type AvailablePlayer {
@@ -3704,6 +3725,10 @@ type Mutation {
   installFrontendFromUrl(url: String!): Frontend!
   "Serves this web player at /. Administrators only, with a recent authentication."
   setDefaultFrontend(id: String!): Frontend!
+  "Keeps on this server a copy of a pack the web player declares, downloading it in the background (or bringing it up to date); the player gets it from `_packs/<packId>/`. Administrators only, with a recent authentication."
+  storeFrontendPack(id: String!, packId: String!): Frontend!
+  "Stops the download of a web player's pack and deletes the server's copy. Administrators only, with a recent authentication."
+  removeFrontendPack(id: String!, packId: String!): Frontend!
   "Removes an installed web player. Administrators only, with a recent authentication."
   uninstallFrontend(id: String!): Boolean!
   "Makes an invitation (INVITE; it needs the server's public URL, otherwise public_url_required): single use, a week long. Its link and QR code add the server to Ultimate apps and, if the server allows it, ask for an account that waits for an administrator."

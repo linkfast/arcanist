@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Arcanist.Core.Tests.ServerAudio;
 
-/// <summary>Server audio as an Ultimate Connect device of the linked account, controlled through Ultimate Cloud.</summary>
+/// <summary>Server audio as an Ultimate Wave device of the linked account, controlled through Ultimate Cloud or its Wave service.</summary>
 public sealed class ServerAudioConnectTests : IAsyncLifetime
 {
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -19,6 +19,7 @@ public sealed class ServerAudioConnectTests : IAsyncLifetime
     private readonly FakeServerAudioOutput _output = new();
     private readonly FakeUltimateCloud _cloud = new();
     private FakeCloudEvents _events = null!;
+    private FakeCloudEvents _relay = null!;
     private ArcanistFactory _factory = null!;
     private HttpClient _admin = null!;
 
@@ -26,6 +27,7 @@ public sealed class ServerAudioConnectTests : IAsyncLifetime
     {
         ServerAudioPlayer.FollowInterval = TimeSpan.FromMilliseconds(20);
         _events = await FakeCloudEvents.StartAsync();
+        _relay = await FakeCloudEvents.StartAsync();
         _factory = new ArcanistFactory(new Dictionary<string, string?>
         {
             ["Arcanist:UltimateCloud:ApiUrl"] = FakeUltimateCloud.ApiUrl,
@@ -53,6 +55,7 @@ public sealed class ServerAudioConnectTests : IAsyncLifetime
     {
         await _factory.DisposeAsync();
         await _events.DisposeAsync();
+        await _relay.DisposeAsync();
         Directory.Delete(_music, recursive: true);
     }
 
@@ -71,11 +74,11 @@ public sealed class ServerAudioConnectTests : IAsyncLifetime
     private FakeUltimateCloud.ConnectCall? LastState(string commandId) =>
         _cloud.ConnectCalls.LastOrDefault(c => c.Operation == "publishPlaybackState" && c.Variables?["s"]?["lastCommandId"]?.GetValue<string>() == commandId);
 
-    private async Task<JsonNode> CommandAsync(string deviceId, string commandId, object command)
+    private async Task<JsonNode> CommandAsync(string deviceId, string commandId, object command, FakeCloudEvents? from = null)
     {
         var body = JsonSerializer.SerializeToNode(command)!.AsObject();
         body["commandId"] = commandId;
-        await _events.SendCommandAsync(deviceId, body);
+        await (from ?? _events).SendCommandAsync(deviceId, body);
         await Until(() => LastState(commandId) is not null, $"command {commandId} is acknowledged");
         return LastState(commandId)!.Variables!["s"]!;
     }
@@ -83,6 +86,98 @@ public sealed class ServerAudioConnectTests : IAsyncLifetime
     private async Task<Dictionary<string, string>> TracksAsync() =>
         (await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/tracks", ArcanistFactory.Json, Cancel)).GetProperty("items").EnumerateArray()
         .ToDictionary(t => t.GetProperty("title").GetString()!, t => t.GetProperty("id").GetString()!);
+
+    private async Task SwitchAsync(bool enabled) => Assert.True((await _admin.PutAsJsonAsync(
+        "/rest/v1/extensions/server-audio/enabled", new { enabled }, ArcanistFactory.Json, Cancel)).IsSuccessStatusCode);
+
+    private async Task<int> OnlineAccountsAsync() =>
+        (await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/server-audio", ArcanistFactory.Json, Cancel)).GetProperty("connectAccounts").GetInt32();
+
+    /// <summary>Switches server audio on and waits until it is online, listening at <paramref name="at"/>.</summary>
+    private async Task<string> GoOnlineAsync(FakeCloudEvents at)
+    {
+        await SwitchAsync(true);
+        await Until(() => _cloud.ConnectCalls.Any(c => c.Operation == "connectHeartbeat"), "the device goes online");
+        var device = _cloud.ConnectCalls.First(c => c.Operation == "touchSyncedDevice").DeviceId;
+        await Until(() => at.Listening(device), "it listens to its commands");
+        await Until(async () => await OnlineAccountsAsync() == 1, "the panel says it is a device of the account");
+        return device;
+    }
+
+    /// <summary>Where the calls of an operation went.</summary>
+    private string[] UrlsOf(string operation) => _cloud.ConnectCalls.Where(c => c.Operation == operation).Select(c => c.Url).Distinct().ToArray();
+
+    [Fact]
+    public async Task With_a_Wave_service_everything_of_Wave_goes_there()
+    {
+        _cloud.WaveRelayUrl = _relay.HttpUrl + "/";
+        var device = await GoOnlineAsync(_relay);
+
+        // Subscribed there, signed in by connection_init as at the API.
+        var init = Assert.Single(_relay.Inits, i => i?["deviceId"]?.GetValue<string>() == device);
+        Assert.StartsWith("Bearer ", init!["authorization"]!.GetValue<string>());
+        Assert.Equal("arcanist-server-audio", init["clientApp"]!.GetValue<string>());
+        Assert.DoesNotContain(_events.Inits, i => i?["deviceId"]?.GetValue<string>() == device);
+
+        // A command from there is run, and acknowledged there.
+        var state = await CommandAsync(device, "r1", new { type = "SET_VOLUME", volume = 0.5 }, _relay);
+        Assert.Equal(0.5, state["volume"]!.GetValue<double>(), 3);
+
+        await SwitchAsync(false);
+        await Until(() => _cloud.ConnectCalls.Any(c => c.Operation == "goOfflineForConnect"), "the device goes offline");
+
+        // The account's devices stay with the API; the rest goes to the Wave service.
+        Assert.Equal([FakeUltimateCloud.ApiUrl], UrlsOf("touchSyncedDevice"));
+        var relay = _relay.HttpUrl + "/graphql";
+        Assert.Equal([relay], UrlsOf("connectHeartbeat"));
+        Assert.Equal([relay], UrlsOf("publishPlaybackState"));
+        Assert.Equal([relay], UrlsOf("goOfflineForConnect"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Without_a_Wave_service_the_API_hosts_it(bool hasTheQuery)
+    {
+        _cloud.HasWaveRelay = hasTheQuery;
+        var device = await GoOnlineAsync(_events);
+        Assert.True(_cloud.WaveRelayQueries > 0);
+
+        await CommandAsync(device, "m1", new { type = "SET_VOLUME", volume = 0.5 });
+        await SwitchAsync(false);
+        await Until(() => _cloud.ConnectCalls.Any(c => c.Operation == "goOfflineForConnect"), "the device goes offline");
+
+        Assert.All(_cloud.ConnectCalls, c => Assert.Equal(FakeUltimateCloud.ApiUrl, c.Url));
+        Assert.Empty(_relay.Inits);
+    }
+
+    [Fact]
+    public async Task A_refused_connection_init_does_not_put_the_device_online()
+    {
+        _cloud.WaveRelayUrl = _relay.HttpUrl;
+        _relay.Refuse = true;
+        await SwitchAsync(true);
+        await Until(() => !_relay.Inits.IsEmpty, "it tries to connect");
+        await Task.Delay(500, Cancel);
+
+        Assert.DoesNotContain(_cloud.ConnectCalls, c => c.Operation is "connectHeartbeat" or "publishPlaybackState");
+        Assert.Equal(0, await OnlineAccountsAsync());
+        // Nor does it fall back to the API.
+        Assert.DoesNotContain(_events.Inits, i => i?["clientApp"]?.GetValue<string>() == "arcanist-server-audio");
+    }
+
+    [Fact]
+    public async Task While_the_relay_cannot_be_asked_for_the_device_goes_nowhere()
+    {
+        _cloud.WaveRelayFails = true;
+        await SwitchAsync(true);
+        await Until(() => _cloud.WaveRelayQueries > 0, "it asks where Wave is");
+        await Task.Delay(500, Cancel);
+
+        Assert.DoesNotContain(_cloud.ConnectCalls, c => c.Operation is "connectHeartbeat" or "publishPlaybackState");
+        Assert.DoesNotContain(_events.Inits, i => i?["clientApp"]?.GetValue<string>() == "arcanist-server-audio");
+        Assert.Equal(0, await OnlineAccountsAsync());
+    }
 
     [Fact]
     public async Task The_account_s_apps_control_the_server_s_audio()

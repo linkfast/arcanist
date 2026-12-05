@@ -2205,6 +2205,17 @@ export const en: Dictionary = {
       makeDefault: 'Make default',
       none: 'No players are installed.',
       installed: 'Player installed',
+      packs: {
+        keep: 'Keep on this server',
+        update: 'Update the copy',
+        stop: 'Stop and delete',
+        remove: 'Delete the copy',
+        notStored: 'Not kept: users download it from its source.',
+        downloading: 'Downloading {done} of {total} files ({bytes} of {totalBytes})',
+        stored: 'Kept on this server: {total} files, {bytes}. Users download it from here.',
+        failed: 'The download failed: {error}',
+        source: 'Source',
+      },
     },
     list: {
       title: 'Extensions',

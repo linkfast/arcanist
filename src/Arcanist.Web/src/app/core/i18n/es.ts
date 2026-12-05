@@ -2227,6 +2227,18 @@ export const es: Dictionary = {
       makeDefault: 'Hacer predeterminado',
       none: 'No hay reproductores instalados.',
       installed: 'Reproductor instalado',
+      packs: {
+        keep: 'Guardar en este servidor',
+        update: 'Actualizar la copia',
+        stop: 'Detener y borrar',
+        remove: 'Borrar la copia',
+        notStored: 'No se guarda: los usuarios lo descargan de su origen.',
+        downloading: 'Descargando {done} de {total} archivos ({bytes} de {totalBytes})',
+        stored:
+          'Guardado en este servidor: {total} archivos, {bytes}. Los usuarios lo descargan de aquí.',
+        failed: 'La descarga falló: {error}',
+        source: 'Origen',
+      },
     },
     list: {
       title: 'Extensiones',

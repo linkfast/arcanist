@@ -40,6 +40,16 @@ public sealed partial class Mutation
     public static Task<Frontend> SetDefaultFrontend(string id, [FromServices] FrontendService frontends, CancellationToken cancellationToken) =>
         frontends.SetDefaultAsync(id, cancellationToken);
 
+    [Name("storeFrontendPack")]
+    [Description("Keeps on this server a copy of a pack the web player declares, downloading it in the background (or bringing it up to date); the player gets it from `_packs/<packId>/`. Administrators only, with a recent authentication.")]
+    public static Task<Frontend> StoreFrontendPack(string id, string packId, [FromServices] FrontendService frontends, CancellationToken cancellationToken) =>
+        frontends.StorePackAsync(id, packId, cancellationToken);
+
+    [Name("removeFrontendPack")]
+    [Description("Stops the download of a web player's pack and deletes the server's copy. Administrators only, with a recent authentication.")]
+    public static Task<Frontend> RemoveFrontendPack(string id, string packId, [FromServices] FrontendService frontends, CancellationToken cancellationToken) =>
+        frontends.RemovePackAsync(id, packId, cancellationToken);
+
     [Name("uninstallFrontend")]
     [Description("Removes an installed web player. Administrators only, with a recent authentication.")]
     public static async Task<bool> UninstallFrontend(string id, [FromServices] FrontendService frontends, CancellationToken cancellationToken)

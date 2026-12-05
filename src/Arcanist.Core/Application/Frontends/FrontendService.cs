@@ -21,7 +21,33 @@ public sealed record Frontend(
     string Path,
     DateTime InstalledAt,
     bool OpenSource = true,
-    bool Blocked = false);
+    bool Blocked = false,
+    IReadOnlyList<FrontendPackStatus>? Packs = null);
+
+/// <summary>Part of the API contract.</summary>
+public enum FrontendPackState
+{
+    NotStored,
+    Downloading,
+    Stored,
+    Failed,
+}
+
+/// <summary>A pack a web player declares and what the server keeps of it. Part of the API contract.</summary>
+/// <param name="Url">Where it is downloaded from.</param>
+/// <param name="Files">Files kept (or downloaded so far); <paramref name="TotalFiles"/> of them in all.</param>
+/// <param name="Error">Why the last download failed; a previous copy may still be kept.</param>
+public sealed record FrontendPackStatus(
+    string Id,
+    string Name,
+    string? Description,
+    string Url,
+    FrontendPackState State,
+    int Files,
+    int TotalFiles,
+    long Bytes,
+    long TotalBytes,
+    string? Error);
 
 /// <summary>A web player a user can open. Part of the API contract.</summary>
 /// <param name="Url">Where it opens (relative to the server).</param>
@@ -33,7 +59,7 @@ public sealed record AvailablePlayer(string Id, string Name, string Version, str
 /// Installing and choosing web players. Administrators only, and changes need a recent authentication: a frontend
 /// runs on the same origin as the admin panel, with the signed-in user's session.
 /// </summary>
-public sealed class FrontendService(AccessGuard guard, FrontendCatalog catalog, IHttpClientFactory clients)
+public sealed class FrontendService(AccessGuard guard, FrontendCatalog catalog, IHttpClientFactory clients, FrontendPackStore packs)
 {
     public const string HttpClientName = "packages";
 
@@ -87,18 +113,41 @@ public sealed class FrontendService(AccessGuard guard, FrontendCatalog catalog, 
         await catalog.UninstallAsync(id, cancellationToken);
     }
 
+    /// <summary>Starts keeping a copy of a pack the player declares (or brings it up to date).</summary>
+    public async Task<Frontend> StorePackAsync(string id, string packId, CancellationToken cancellationToken)
+    {
+        RequireSensitive();
+        var (frontend, pack) = FindPack(id, packId);
+        packs.Start(frontend.Manifest.Id, pack);
+        return ToModel(frontend, await catalog.DefaultAsync(cancellationToken));
+    }
+
+    public async Task<Frontend> RemovePackAsync(string id, string packId, CancellationToken cancellationToken)
+    {
+        RequireSensitive();
+        var (frontend, pack) = FindPack(id, packId);
+        await packs.RemoveAsync(frontend.Manifest.Id, pack.Id);
+        return ToModel(frontend, await catalog.DefaultAsync(cancellationToken));
+    }
+
+    private (InstalledFrontend, FrontendPack) FindPack(string id, string packId) =>
+        catalog.Find(id) is { } frontend && frontend.Manifest.Packs?.FirstOrDefault(p => FrontendPackStore.IsValid(p) && p.Id == packId) is { } pack
+            ? (frontend, pack)
+            : throw new ArcanistException.NotFound();
+
     private void RequireSensitive()
     {
         guard.Admin();
         guard.RecentAuthentication();
     }
 
-    private static Frontend ToModel(InstalledFrontend frontend, InstalledFrontend? current)
+    private Frontend ToModel(InstalledFrontend frontend, InstalledFrontend? current)
     {
         var manifest = frontend.Manifest;
         return new Frontend(
             manifest.Id, manifest.Name, manifest.Version, manifest.Description, manifest.Author, manifest.License, manifest.Homepage,
             manifest.MinApiVersion, frontend.BuiltIn, current?.Manifest.Id == manifest.Id, $"{FrontendHost.PlayersPath}/{manifest.Id}/",
-            frontend.InstalledAt);
+            frontend.InstalledAt,
+            Packs: (manifest.Packs ?? []).Where(FrontendPackStore.IsValid).Select(p => packs.Status(manifest.Id, p)).ToList());
     }
 }

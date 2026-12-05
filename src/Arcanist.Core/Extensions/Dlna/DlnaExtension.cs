@@ -240,7 +240,7 @@ internal sealed class DlnaExtension : IBuiltInExtension
         try
         {
             return await context.RequestServices.GetRequiredService<Application.Videos.VideoStreamService>()
-                .StreamAsync(context, videoId, audio, null, null, null, offset, cancellationToken);
+                .StreamAsync(context, videoId, audio, null, null, null, offset, null, cancellationToken);
         }
         catch (ArcanistException.NotFound)
         {

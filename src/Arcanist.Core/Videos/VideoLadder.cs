@@ -20,6 +20,35 @@ public static class VideoLadder
     /// <summary>Video codecs MP4 carries and browsers play, kept as they are in the native version.</summary>
     private static readonly HashSet<string> Copyable = new(StringComparer.OrdinalIgnoreCase) { "h264", "hevc", "av1", "vp9" };
 
+    /// <summary>
+    /// Codecs every player shows, Apple's included. A video in another one also has an encoded version of its own
+    /// size: Apple TV and older devices decode neither AV1 nor VP9.
+    /// </summary>
+    private static readonly HashSet<string> Universal = new(StringComparer.OrdinalIgnoreCase) { "h264", "hevc" };
+
+    public static bool PlaysEverywhere(string? codec) => codec is not null && Universal.Contains(codec);
+
+    /// <summary>
+    /// The codecs a player says it decodes (<c>codecs=h264,hevc</c>): null when it says nothing, so any version does;
+    /// false when it names one there is no version in.
+    /// </summary>
+    public static bool TryParseCodecs(string? value, out IReadOnlySet<string>? codecs)
+    {
+        codecs = null;
+        if (string.IsNullOrWhiteSpace(value))
+            return true;
+        var named = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (named.Count == 0 || !named.All(Copyable.Contains))
+            return false;
+        codecs = named;
+        return true;
+    }
+
+    /// <summary>The versions in one of <paramref name="codecs"/> (all of them when the player did not say).</summary>
+    public static IReadOnlyList<VideoRendition> Playable(IReadOnlyList<VideoRendition> ladder, IReadOnlySet<string>? codecs) =>
+        codecs is null ? ladder : ladder.Where(r => codecs.Contains(r.Codec)).ToList();
+
     private static int H264BitRate(int height) => height switch
     {
         >= 2160 => 20_000_000,
@@ -34,8 +63,9 @@ public static class VideoLadder
 
     /// <summary>
     /// The versions of a video <paramref name="width"/>×<paramref name="height"/> in <paramref name="codec"/>: the
-    /// native one (kept as it is when its codec plays in browsers) and each lower step of the ladder that the
-    /// installed ffmpeg can encode (HEVC above 1080p when it has an encoder for it).
+    /// native one (kept as it is when its codec plays in browsers), one of its own size encoded when that codec does
+    /// not play everywhere (AV1, VP9), and each lower step of the ladder that the installed ffmpeg can encode (HEVC
+    /// above 1080p when it has an encoder for it).
     /// </summary>
     public static IReadOnlyList<VideoRendition> For(int? width, int? height, string? codec, IReadOnlySet<string> encoders)
     {
@@ -52,6 +82,8 @@ public static class VideoLadder
 
         if (!h264)
             return list;
+        if (list.Count > 0 && list[0].Copy && !PlaysEverywhere(codec))
+            list.Add(Encoded(width.Value, height.Value, height.Value, hevc));
         foreach (var step in Heights.Where(h => h < height.Value - 16))
             list.Add(Encoded(width.Value, height.Value, step, hevc));
         return list;

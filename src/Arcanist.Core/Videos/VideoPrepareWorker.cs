@@ -159,14 +159,11 @@ public sealed class VideoPrepareWorker(
             return;
 
         var ladder = VideoLadder.For(video.Width, video.Height, video.VideoCodec, encoders);
-        var targets = config.PrepareHeights
-            .Select(h => ladder.Where(r => r.Height == h || (r.Copy && Math.Abs(r.Height - h) <= 16)).OrderByDescending(r => r.Copy).FirstOrDefault())
-            .OfType<VideoRendition>()
+        // The heights asked for, and the same in a codec every player shows when the video's own is not one (AV1, VP9).
+        var targets = Targets(ladder, config.PrepareHeights)
+            .Concat(Targets(ladder.Where(r => VideoLadder.PlaysEverywhere(r.Codec)).ToList(), config.PrepareHeights))
             .DistinctBy(r => r.Name)
             .ToList();
-        // A video smaller than every height asked for still gets its own size.
-        if (targets.Count == 0 && ladder.Count > 0)
-            targets.Add(ladder.OrderByDescending(r => r.Height).First());
 
         foreach (var rendition in targets)
         {
@@ -183,6 +180,18 @@ public sealed class VideoPrepareWorker(
             await MakeAsync(store.AudioFolder(video.ContentHash, plan.AudioKey), partial => transcoder.HlsAsync(plan.Input, null, audioOnly: true, partial, cancellationToken), false);
 
         Directory.SetLastWriteTimeUtc(store.PreparedRoot(video.ContentHash), time.GetUtcNow().UtcDateTime);
+    }
+
+    private static List<VideoRendition> Targets(IReadOnlyList<VideoRendition> ladder, IEnumerable<int> heights)
+    {
+        var targets = heights
+            .Select(h => ladder.Where(r => r.Height == h || (r.Copy && Math.Abs(r.Height - h) <= 16)).OrderByDescending(r => r.Copy).FirstOrDefault())
+            .OfType<VideoRendition>()
+            .ToList();
+        // A video smaller than every height asked for still gets its own size.
+        if (targets.Count == 0 && ladder.Count > 0)
+            targets.Add(ladder.OrderByDescending(r => r.Height).First());
+        return targets;
     }
 
     /// <summary>

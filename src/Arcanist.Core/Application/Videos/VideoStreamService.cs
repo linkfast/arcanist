@@ -40,7 +40,7 @@ public sealed class VideoStreamService(
 
     public async Task<IResult> StreamAsync(
         HttpContext context, Guid id, string? audio, int? maxHeight, int? maxBitRate, string? rendition, double? offsetSeconds,
-        CancellationToken cancellationToken)
+        string? codecs, CancellationToken cancellationToken)
     {
         var access = guard.Authenticated();
         var video = await catalog.VisibleVideos(access).AsNoTracking().Include(v => v.LibrarySource)
@@ -49,7 +49,11 @@ public sealed class VideoStreamService(
             context.Response.RegisterForDispose(activity.Begin());
 
         var mode = ParseAudio(audio) ?? await settings.AudioForAsync(access.UserId, cancellationToken);
-        var ladder = VideoLadder.For(video.Width, video.Height, video.VideoCodec, (await ffmpeg.GetAsync(cancellationToken))?.Encoders ?? new HashSet<string>());
+        if (!VideoLadder.TryParseCodecs(codecs, out var playable))
+            throw ArcanistException.Field("codecs", ErrorCodes.InvalidFormat);
+        var ladder = VideoLadder.Playable(
+            VideoLadder.For(video.Width, video.Height, video.VideoCodec, (await ffmpeg.GetAsync(cancellationToken))?.Encoders ?? new HashSet<string>()),
+            playable);
         var chosen = rendition is null ? VideoLadder.Pick(ladder, maxHeight, maxBitRate) : ladder.FirstOrDefault(r => r.Name == rendition);
         if (rendition is not null && chosen is null)
             throw ArcanistException.Field("rendition", ErrorCodes.InvalidFormat);

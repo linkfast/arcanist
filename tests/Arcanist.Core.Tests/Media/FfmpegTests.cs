@@ -9,6 +9,7 @@ using Arcanist.Core.Data.Entities;
 using Arcanist.Core.Media;
 using Arcanist.Core.Setup;
 using Arcanist.Core.Tests.Scanning;
+using Arcanist.Core.Videos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -39,6 +40,35 @@ public static class TestFfmpeg
         using var process = Process.Start(start)!;
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
+    }
+}
+
+public sealed class FfmpegEncodersTests
+{
+    private const string Output = """
+        Encoders:
+         V..... = Video
+         A..... = Audio
+         S..... = Subtitle
+         ------
+         V....D libx264              libx264 H.264 / AVC / MPEG-4 AVC (codec h264)
+         V....D libx265              libx265 H.265 / HEVC (codec hevc)
+         A....D aac                  AAC (Advanced Audio Coding)
+         A..... libopus              libopus Opus (codec opus)
+         S..... srt                  SubRip subtitle (codec subrip)
+        """;
+
+    [Fact]
+    public void Lists_the_audio_and_video_encoders() =>
+        Assert.Equal(["aac", "libopus", "libx264", "libx265"],
+            FfmpegLocator.ParseEncoders(Output.ReplaceLineEndings("\r\n")).Order(StringComparer.Ordinal));
+
+    [Fact]
+    public void Offers_a_version_a_player_without_av1_can_decode()
+    {
+        var ladder = VideoLadder.For(3840, 2160, "av1", FfmpegLocator.ParseEncoders(Output));
+
+        Assert.Equal("h264", VideoLadder.Pick(ladder, 1080, null)!.Codec);
     }
 }
 

@@ -137,6 +137,16 @@ public sealed class VideoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_video_encoders_of_the_real_ffmpeg_are_found()
+    {
+        await StartAsync();
+
+        var installation = await _factory.Services.GetRequiredService<Arcanist.Core.Media.FfmpegLocator>().GetAsync(Cancel);
+
+        Assert.Contains("libx264", installation!.Encoders);
+    }
+
+    [Fact]
     public async Task Videos_are_linked_to_their_songs_and_aligned_with_them()
     {
         await StartAsync();

@@ -126,10 +126,12 @@ type Documents = {
     "\n  query AppPasswords {\n    appPasswords {\n      ...AppPasswordFields\n    }\n  }\n": typeof types.AppPasswordsDocument,
     "\n  mutation CreateAppPassword($name: String!) {\n    createAppPassword(name: $name) {\n      secret\n      appPassword {\n        ...AppPasswordFields\n      }\n    }\n  }\n": typeof types.CreateAppPasswordDocument,
     "\n  mutation DeleteAppPassword($id: ID!) {\n    deleteAppPassword(id: $id)\n  }\n": typeof types.DeleteAppPasswordDocument,
-    "\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n  }\n": typeof types.FrontendFieldsFragmentDoc,
+    "\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n    packs {\n      id\n      name\n      description\n      url\n      state\n      files\n      totalFiles\n      bytes\n      totalBytes\n      error\n    }\n  }\n": typeof types.FrontendFieldsFragmentDoc,
     "\n  query Frontends {\n    frontends {\n      ...FrontendFields\n    }\n  }\n": typeof types.FrontendsDocument,
     "\n  mutation InstallFrontendFromUrl($url: String!) {\n    installFrontendFromUrl(url: $url) {\n      ...FrontendFields\n    }\n  }\n": typeof types.InstallFrontendFromUrlDocument,
     "\n  mutation SetDefaultFrontend($id: String!) {\n    setDefaultFrontend(id: $id) {\n      ...FrontendFields\n    }\n  }\n": typeof types.SetDefaultFrontendDocument,
+    "\n  mutation StoreFrontendPack($id: String!, $packId: String!) {\n    storeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n": typeof types.StoreFrontendPackDocument,
+    "\n  mutation RemoveFrontendPack($id: String!, $packId: String!) {\n    removeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n": typeof types.RemoveFrontendPackDocument,
     "\n  mutation UninstallFrontend($id: String!) {\n    uninstallFrontend(id: $id)\n  }\n": typeof types.UninstallFrontendDocument,
     "\n  fragment ExtensionFields on Extension {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    enabled\n    status\n    errorCode\n    restartRequired\n    routes\n    basePath\n    adminUrl\n    iconUrl\n    managed\n    openSource\n    blocked\n    usesCore\n  }\n": typeof types.ExtensionFieldsFragmentDoc,
     "\n  query Extensions {\n    extensions {\n      ...ExtensionFields\n    }\n  }\n": typeof types.ExtensionsDocument,
@@ -444,10 +446,12 @@ const documents: Documents = {
     "\n  query AppPasswords {\n    appPasswords {\n      ...AppPasswordFields\n    }\n  }\n": types.AppPasswordsDocument,
     "\n  mutation CreateAppPassword($name: String!) {\n    createAppPassword(name: $name) {\n      secret\n      appPassword {\n        ...AppPasswordFields\n      }\n    }\n  }\n": types.CreateAppPasswordDocument,
     "\n  mutation DeleteAppPassword($id: ID!) {\n    deleteAppPassword(id: $id)\n  }\n": types.DeleteAppPasswordDocument,
-    "\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n  }\n": types.FrontendFieldsFragmentDoc,
+    "\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n    packs {\n      id\n      name\n      description\n      url\n      state\n      files\n      totalFiles\n      bytes\n      totalBytes\n      error\n    }\n  }\n": types.FrontendFieldsFragmentDoc,
     "\n  query Frontends {\n    frontends {\n      ...FrontendFields\n    }\n  }\n": types.FrontendsDocument,
     "\n  mutation InstallFrontendFromUrl($url: String!) {\n    installFrontendFromUrl(url: $url) {\n      ...FrontendFields\n    }\n  }\n": types.InstallFrontendFromUrlDocument,
     "\n  mutation SetDefaultFrontend($id: String!) {\n    setDefaultFrontend(id: $id) {\n      ...FrontendFields\n    }\n  }\n": types.SetDefaultFrontendDocument,
+    "\n  mutation StoreFrontendPack($id: String!, $packId: String!) {\n    storeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n": types.StoreFrontendPackDocument,
+    "\n  mutation RemoveFrontendPack($id: String!, $packId: String!) {\n    removeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n": types.RemoveFrontendPackDocument,
     "\n  mutation UninstallFrontend($id: String!) {\n    uninstallFrontend(id: $id)\n  }\n": types.UninstallFrontendDocument,
     "\n  fragment ExtensionFields on Extension {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    enabled\n    status\n    errorCode\n    restartRequired\n    routes\n    basePath\n    adminUrl\n    iconUrl\n    managed\n    openSource\n    blocked\n    usesCore\n  }\n": types.ExtensionFieldsFragmentDoc,
     "\n  query Extensions {\n    extensions {\n      ...ExtensionFields\n    }\n  }\n": types.ExtensionsDocument,
@@ -1115,7 +1119,7 @@ export function graphql(source: "\n  mutation DeleteAppPassword($id: ID!) {\n   
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n  }\n"): (typeof documents)["\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n  }\n"];
+export function graphql(source: "\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n    packs {\n      id\n      name\n      description\n      url\n      state\n      files\n      totalFiles\n      bytes\n      totalBytes\n      error\n    }\n  }\n"): (typeof documents)["\n  fragment FrontendFields on Frontend {\n    id\n    name\n    version\n    description\n    author\n    license\n    homepage\n    builtIn\n    isDefault\n    path\n    installedAt\n    openSource\n    blocked\n    packs {\n      id\n      name\n      description\n      url\n      state\n      files\n      totalFiles\n      bytes\n      totalBytes\n      error\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1128,6 +1132,14 @@ export function graphql(source: "\n  mutation InstallFrontendFromUrl($url: Strin
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation SetDefaultFrontend($id: String!) {\n    setDefaultFrontend(id: $id) {\n      ...FrontendFields\n    }\n  }\n"): (typeof documents)["\n  mutation SetDefaultFrontend($id: String!) {\n    setDefaultFrontend(id: $id) {\n      ...FrontendFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation StoreFrontendPack($id: String!, $packId: String!) {\n    storeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n"): (typeof documents)["\n  mutation StoreFrontendPack($id: String!, $packId: String!) {\n    storeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RemoveFrontendPack($id: String!, $packId: String!) {\n    removeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n"): (typeof documents)["\n  mutation RemoveFrontendPack($id: String!, $packId: String!) {\n    removeFrontendPack(id: $id, packId: $packId) {\n      ...FrontendFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

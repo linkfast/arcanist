@@ -8044,6 +8044,82 @@
         }
       }
     },
+    "/rest/v1/frontends/{id}/packs/{packId}": {
+      "put": {
+        "tags": [
+          "Frontends"
+        ],
+        "summary": "Keeps on this server a copy of a pack the web player declares, downloading it in the background (or bringing it up to date); the player gets it from \u0060_packs/\u003CpackId\u003E/\u0060. Administrators only, with a recent authentication.",
+        "operationId": "StoreFrontendPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Frontend"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Frontends"
+        ],
+        "summary": "Stops the download of a web player\u0027s pack and deletes the server\u0027s copy. Administrators only, with a recent authentication.",
+        "operationId": "RemoveFrontendPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Frontend"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rest/v1/frontends/{id}": {
       "delete": {
         "tags": [
@@ -20230,6 +20306,96 @@
           "blocked": {
             "type": "boolean",
             "default": false
+          },
+          "packs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FrontendPackStatus"
+            }
+          }
+        }
+      },
+      "FrontendPackState": {
+        "enum": [
+          "NOT_STORED",
+          "DOWNLOADING",
+          "STORED",
+          "FAILED"
+        ]
+      },
+      "FrontendPackStatus": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "url",
+          "state",
+          "files",
+          "totalFiles",
+          "bytes",
+          "totalBytes",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FrontendPackState"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalFiles": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "totalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

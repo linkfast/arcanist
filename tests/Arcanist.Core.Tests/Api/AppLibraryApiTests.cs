@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Arcanist.Core.Application.Libraries;
 using Arcanist.Core.Data;
+using Arcanist.Core.Organization;
+using Arcanist.Core.Scanning;
 using Arcanist.Core.Setup;
 using Arcanist.Core.Tests.Scanning;
 using Microsoft.EntityFrameworkCore;
@@ -125,6 +127,27 @@ public sealed class AppLibraryApiTests : IAsyncLifetime
         // Within one library only.
         var scoped = await _admin.PostAsJsonAsync("/rest/v1/tracks/match", new { libraryId = _jazzId, candidates = new[] { new { key = "1", title = "Riff" } } }, ArcanistFactory.Json, Cancel);
         Assert.Equal(JsonValueKind.Null, (await scoped.Content.ReadFromJsonAsync<JsonElement>(ArcanistFactory.Json, Cancel))[0].GetProperty("trackId").ValueKind);
+    }
+
+    [Fact]
+    public async Task The_same_audio_is_a_duplicate_while_its_scan_waits_in_the_queue()
+    {
+        await _factory.WaitForScansAsync(_admin);
+        var file = Path.Combine(_outside, "queued.wav");
+        AudioFixtures.WriteWav(file, 3, new FixtureTags("Queued Song", "Newcomer", "Debut", "Newcomer", TrackNumber: 3));
+        HttpContent Body() => new ByteArrayContent(File.ReadAllBytes(file)) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } };
+
+        // Another library's scan holds the only scan worker, so the upload's own scan stays queued.
+        using (await _factory.Services.GetRequiredService<LibraryLocks>().AcquireAsync(_jazzId, Cancel))
+        {
+            await _factory.Services.GetRequiredService<ScanCoordinator>().EnqueueAsync(_jazzId, Arcanist.Core.Data.Entities.ScanKind.Incremental, null, Cancel);
+            Assert.Equal(HttpStatusCode.Created, (await _admin.PostAsync($"/rest/v1/libraries/{_rockId}/uploads?fileName=queued.wav", Body(), Cancel)).StatusCode);
+            await Task.Delay(1500, Cancel); // well past the scan delay
+
+            var again = await _admin.PostAsync($"/rest/v1/libraries/{_rockId}/uploads?fileName=copy.wav", Body(), Cancel);
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        }
+        await _factory.WaitForScansAsync(_admin);
     }
 
     [Fact]

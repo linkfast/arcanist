@@ -348,11 +348,13 @@ public sealed class UploadService(
 }
 
 /// <summary>
-/// Scans a library a little after its last upload, so a batch of uploads makes one scan; until then it remembers
-/// what was uploaded, so the same audio sent twice in a batch is a duplicate too.
+/// Scans a library a little after its last upload, so a batch of uploads makes one scan; until that scan ends it
+/// remembers what was uploaded, so the same audio sent again before it is in the catalog is a duplicate too.
 /// </summary>
 public sealed class UploadScans(IServiceScopeFactory scopes, IOptionsMonitor<UploadOptions> options, ILogger<UploadScans> logger)
 {
+    private static readonly TimeSpan ScanPoll = TimeSpan.FromMilliseconds(500);
+
     private readonly ConcurrentDictionary<Guid, Pending> _pending = new();
 
     private sealed class Pending
@@ -361,7 +363,7 @@ public sealed class UploadScans(IServiceScopeFactory scopes, IOptionsMonitor<Upl
         public HashSet<string> Hashes { get; } = new(StringComparer.Ordinal);
     }
 
-    /// <summary>The audio was uploaded to some library whose scan has not been queued yet.</summary>
+    /// <summary>The audio was uploaded to some library whose scan has not ended yet.</summary>
     public bool IsPendingAnywhere(string hash) => _pending.Keys.Any(library => IsPending(library, hash));
 
     public bool IsPending(Guid libraryId, string hash)
@@ -401,8 +403,25 @@ public sealed class UploadScans(IServiceScopeFactory scopes, IOptionsMonitor<Upl
         {
             using var scope = scopes.CreateScope();
             var maintenance = scope.ServiceProvider.GetRequiredService<DatabaseMaintenance>();
+            ScanJob job;
             using (await maintenance.WorkAsync(CancellationToken.None))
-                await scope.ServiceProvider.GetRequiredService<ScanCoordinator>().EnqueueAsync(libraryId, ScanKind.Incremental, userId, CancellationToken.None);
+                job = await scope.ServiceProvider.GetRequiredService<ScanCoordinator>().EnqueueAsync(libraryId, ScanKind.Incremental, userId, CancellationToken.None);
+
+            // The audio is not in the catalog until the scan ends, which may take long when others are queued before it.
+            var db = scope.ServiceProvider.GetRequiredService<ArcanistDbContext>();
+            while (true)
+            {
+                await Task.Delay(ScanPoll, delay.Token);
+                using (await maintenance.WorkAsync(delay.Token))
+                {
+                    if (!await db.ScanJobs.AsNoTracking().AnyAsync(j => j.Id == job.Id && (j.Status == ScanStatus.Queued || j.Status == ScanStatus.Running), delay.Token))
+                        break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (delay.IsCancellationRequested)
+        {
+            // A newer upload waits for its own scan.
         }
         catch (Exception e)
         {

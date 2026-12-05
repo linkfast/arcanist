@@ -28,7 +28,10 @@ public enum FfmpegSource
     System,
 }
 
-/// <param name="Encoders">Audio encoders this build has (e.g. libopus, libmp3lame, aac), which decide the transcoding formats.</param>
+/// <param name="Encoders">
+/// Audio and video encoders this build has (e.g. libopus, aac, libx264), which decide the transcoding formats and the
+/// versions of music videos.
+/// </param>
 public sealed record FfmpegInstallation(string Path, string Version, FfmpegSource Source, IReadOnlySet<string> Encoders);
 
 /// <summary>
@@ -141,16 +144,18 @@ public sealed partial class FfmpegLocator(
             ? match.Groups[1].Value
             : null;
 
-    private static async Task<IReadOnlySet<string>> EncodersAsync(string path, CancellationToken cancellationToken)
-    {
-        // Lines look like " A....D libopus              libopus Opus"; the second column is the name.
-        var output = await RunAsync(path, "-encoders", cancellationToken) ?? "";
-        return output.Split('\n')
+    private static async Task<IReadOnlySet<string>> EncodersAsync(string path, CancellationToken cancellationToken) =>
+        ParseEncoders(await RunAsync(path, "-encoders", cancellationToken) ?? "");
+
+    /// <summary>The audio and video encoders in the output of <c>ffmpeg -encoders</c>.</summary>
+    internal static IReadOnlySet<string> ParseEncoders(string output) =>
+        // Lines look like " A....D libopus              libopus Opus": flags that begin with the kind, then the name.
+        // The legend above them (" A..... = Audio") has "=" where the name goes.
+        output.Split('\n')
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length >= 2 && parts[0].StartsWith('A'))
-            .Select(parts => parts[1])
+            .Where(parts => parts.Length >= 2 && parts[0][0] is 'A' or 'V' && parts[1] != "=")
+            .Select(parts => parts[1].Trim())
             .ToHashSet();
-    }
 
     private static async Task<string?> RunAsync(string path, string argument, CancellationToken cancellationToken)
     {

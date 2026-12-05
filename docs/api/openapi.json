@@ -13459,7 +13459,7 @@
         "tags": [
           "Music videos"
         ],
-        "summary": "A music video as MP4. Authenticate with a Bearer token or the \u0060st\u0060 parameter of its stream URLs. \u0060audio\u0060 is TRACK (the song\u0027s audio from the library where the video plays it, the video\u0027s own elsewhere) or VIDEO (its own); without it, the user\u0027s choice (myVideoSettings). Both have the same timeline: switch keeping the position. \u0060rendition\u0060 (native, 2160p\u2026360p) or \u0060maxHeight\u0060/\u0060maxBitRate\u0060 choose the version. A version not made yet streams while it is made, without ranges (start later with \u0060t\u0060, in seconds); once made, it is served with ranges. X-Arcanist-Video-Audio says whose audio it has (VIDEO until the alignment is ready).",
+        "summary": "A music video as MP4. Authenticate with a Bearer token or the \u0060st\u0060 parameter of its stream URLs. \u0060audio\u0060 is TRACK (the song\u0027s audio from the library where the video plays it, the video\u0027s own elsewhere) or VIDEO (its own); without it, the user\u0027s choice (myVideoSettings). Both have the same timeline: switch keeping the position. \u0060rendition\u0060 (native, 2160p\u2026360p) or \u0060maxHeight\u0060/\u0060maxBitRate\u0060 choose the version; \u0060codecs\u0060 (h264, hevc, av1, vp9, comma separated) says which the player decodes. A version not made yet streams while it is made, without ranges (start later with \u0060t\u0060, in seconds); once made, it is served with ranges. X-Arcanist-Video-Audio says whose audio it has (VIDEO until the alignment is ready).",
         "operationId": "StreamMusicVideo",
         "parameters": [
           {
@@ -13519,6 +13519,13 @@
                 "string"
               ],
               "format": "double"
+            }
+          },
+          {
+            "name": "codecs",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -13579,7 +13586,7 @@
         "tags": [
           "Music videos"
         ],
-        "summary": "A music video as MP4. Authenticate with a Bearer token or the \u0060st\u0060 parameter of its stream URLs. \u0060audio\u0060 is TRACK (the song\u0027s audio from the library where the video plays it, the video\u0027s own elsewhere) or VIDEO (its own); without it, the user\u0027s choice (myVideoSettings). Both have the same timeline: switch keeping the position. \u0060rendition\u0060 (native, 2160p\u2026360p) or \u0060maxHeight\u0060/\u0060maxBitRate\u0060 choose the version. A version not made yet streams while it is made, without ranges (start later with \u0060t\u0060, in seconds); once made, it is served with ranges. X-Arcanist-Video-Audio says whose audio it has (VIDEO until the alignment is ready).",
+        "summary": "A music video as MP4. Authenticate with a Bearer token or the \u0060st\u0060 parameter of its stream URLs. \u0060audio\u0060 is TRACK (the song\u0027s audio from the library where the video plays it, the video\u0027s own elsewhere) or VIDEO (its own); without it, the user\u0027s choice (myVideoSettings). Both have the same timeline: switch keeping the position. \u0060rendition\u0060 (native, 2160p\u2026360p) or \u0060maxHeight\u0060/\u0060maxBitRate\u0060 choose the version; \u0060codecs\u0060 (h264, hevc, av1, vp9, comma separated) says which the player decodes. A version not made yet streams while it is made, without ranges (start later with \u0060t\u0060, in seconds); once made, it is served with ranges. X-Arcanist-Video-Audio says whose audio it has (VIDEO until the alignment is ready).",
         "operationId": "StreamMusicVideo",
         "parameters": [
           {
@@ -13639,6 +13646,13 @@
                 "string"
               ],
               "format": "double"
+            }
+          },
+          {
+            "name": "codecs",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],

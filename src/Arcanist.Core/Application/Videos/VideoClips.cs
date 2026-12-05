@@ -46,7 +46,7 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
             var versions = ladder.Select(r => new VideoVersion(r.Name, r.Height, r.Width, r.Bandwidth, r.Codec,
                 VideoStore.IsReady(store.PictureFolder(video.ContentHash, r)))).ToList();
             var audioKey = sync == VideoSync.Ready ? VideoStore.AudioKey(VideoAudioMode.Track, song!.ContentHash, version) : "video";
-            var hls = versions.Any(v => v.Prepared) && VideoStore.IsReady(store.AudioFolder(video.ContentHash, "video"))
+            var hls = HasPreparedPicture(versions) && VideoStore.IsReady(store.AudioFolder(video.ContentHash, "video"))
                                                      && (audioKey == "video" || VideoStore.IsReady(store.AudioFolder(video.ContentHash, audioKey)));
             var stream = $"/rest/v1/videos/{video.Id}/stream?{StreamTokens.QueryParameter}={token}";
             var segments = withSegments ? Segments(video, alignment) : null;
@@ -79,6 +79,16 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
                 song is not null ? described.GetValueOrDefault(song.TrackId) : null));
         }
         return clips;
+    }
+
+    /// <summary>
+    /// Whether adaptive streaming has a picture to offer: when there is a version every player shows (H.264, HEVC), one of
+    /// those must be prepared. A playlist with only the file's AV1 or VP9 picture would not play on Apple TV.
+    /// </summary>
+    internal static bool HasPreparedPicture(IReadOnlyList<VideoVersion> versions)
+    {
+        var everywhere = versions.Where(v => VideoLadder.PlaysEverywhere(v.Codec)).ToList();
+        return (everywhere.Count > 0 ? everywhere : versions).Any(v => v.Prepared);
     }
 
     /// <summary>The songs' titles, artists, albums and covers, by track.</summary>

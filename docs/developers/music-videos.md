@@ -68,6 +68,21 @@ Append `maxHeight`, `maxBitRate` (bits per second) or `rendition` (`native`, `21
 choose a version. A version not made yet streams while ffmpeg makes it: fragmented MP4 without ranges (seek by asking
 again with `t`, in seconds, as for audio). Once made it is kept and served with ranges.
 
+### Players that cannot decode every codec
+
+The `native` version keeps the file's picture, which can be AV1 or VP9: Apple TV and many older devices decode neither.
+Such a video also has an encoded version of its own size in H.264 (HEVC above 1080p when the server's ffmpeg has the
+encoder), listed in `versions` with its `codec`, and the server prepares it along with the others. `hlsUrl` appears
+once one of those every player shows is prepared, so its playlist never holds only AV1 or VP9 (unless the server has no
+encoder for anything else).
+
+Say what the player decodes with `codecs`, comma separated (`h264`, `hevc`, `av1`, `vp9`): only versions in those are
+chosen. An Apple TV without AV1 asks `…&codecs=h264,hevc`. A player with only `h264` gets at most the versions that are
+H.264. Without ffmpeg's `libx264` there is nothing to convert to, and the file is sent as it is.
+
+AVPlayer (Apple) needs byte ranges, which a version being made does not have: use `hlsUrl` when there is one, or ask
+again once the version is made.
+
 ### Adaptive streaming
 
 `hlsUrl`, when the server prepared the video (ahead of time, or after someone played it), is an HLS master playlist:

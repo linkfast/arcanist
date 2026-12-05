@@ -60,6 +60,6 @@ internal static partial class SubsonicMethods
         var maxBitRate = parameters.Int("maxBitRate") is > 0 and var rate ? rate * 1000 : (int?)null;
         var offset = parameters.Double("timeOffset") is > 0 and var seconds ? seconds : (double?)null;
         return await call.Service<VideoStreamService>().StreamAsync(call.Http, id, audio, download ? null : maxHeight, download ? null : maxBitRate,
-            download ? "native" : null, download ? null : offset, call.Cancellation);
+            download ? "native" : null, download ? null : offset, null, call.Cancellation);
     }
 }

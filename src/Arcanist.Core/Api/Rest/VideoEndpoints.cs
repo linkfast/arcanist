@@ -85,7 +85,8 @@ public static class VideoEndpoints
             .WithSummary("A music video as MP4. Authenticate with a Bearer token or the `st` parameter of its stream URLs. `audio` is TRACK " +
                          "(the song's audio from the library where the video plays it, the video's own elsewhere) or VIDEO (its own); " +
                          "without it, the user's choice (myVideoSettings). Both have the same timeline: switch keeping the position. " +
-                         "`rendition` (native, 2160p…360p) or `maxHeight`/`maxBitRate` choose the version. A version not made yet streams " +
+                         "`rendition` (native, 2160p…360p) or `maxHeight`/`maxBitRate` choose the version; `codecs` (h264, hevc, av1, vp9, " +
+                         "comma separated) says which the player decodes. A version not made yet streams " +
                          "while it is made, without ranges (start later with `t`, in seconds); once made, it is served with ranges. " +
                          "X-Arcanist-Video-Audio says whose audio it has (VIDEO until the alignment is ready).")
             .Produces(StatusCodes.Status200OK, typeof(Stream), "video/mp4", VideoTypes)
@@ -119,11 +120,12 @@ public static class VideoEndpoints
     }
 
     private static async Task<IResult> StreamAsync(
-        Guid id, string? audio, string? rendition, int? maxHeight, int? maxBitRate, double? t, HttpContext context, VideoStreamService service,
+        Guid id, string? audio, string? rendition, int? maxHeight, int? maxBitRate, double? t, string? codecs, HttpContext context,
+        VideoStreamService service,
         CancellationToken cancellationToken)
     {
         await MediaEndpoints.AuthenticateStreamTokenAsync(context, cancellationToken);
-        return await service.StreamAsync(context, id, audio, maxHeight, maxBitRate, rendition, t, cancellationToken);
+        return await service.StreamAsync(context, id, audio, maxHeight, maxBitRate, rendition, t, codecs, cancellationToken);
     }
 
     private static async Task<IResult> HlsAsync(Guid id, string path, string? audio, HttpContext context, VideoStreamService service, CancellationToken cancellationToken)

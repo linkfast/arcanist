@@ -97,7 +97,12 @@ public sealed class VideoTranscoder(FfmpegLocator ffmpeg, ILogger<VideoTranscode
         {
             arguments.AddRange(["-map", "0:v:0"]);
             if (rendition.Copy)
+            {
                 arguments.AddRange(["-c:v", "copy"]);
+                // Apple players show HEVC in MP4 only tagged hvc1: a copied hev1 stream sounds and shows nothing.
+                if (rendition.Codec == "hevc")
+                    arguments.AddRange(["-tag:v", "hvc1"]);
+            }
             else if (rendition.Codec == "hevc")
                 arguments.AddRange(["-c:v", "libx265", "-preset", "fast", "-tag:v", "hvc1", .. RateControl(rendition), "-vf", $"scale=-2:{rendition.Height}", "-pix_fmt", "yuv420p"]);
             else

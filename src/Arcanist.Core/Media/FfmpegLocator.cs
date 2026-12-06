@@ -144,8 +144,18 @@ public sealed partial class FfmpegLocator(
             ? match.Groups[1].Value
             : null;
 
-    private static async Task<IReadOnlySet<string>> EncodersAsync(string path, CancellationToken cancellationToken) =>
-        ParseEncoders(await RunAsync(path, "-encoders", cancellationToken) ?? "");
+    private static async Task<IReadOnlySet<string>> EncodersAsync(string path, CancellationToken cancellationToken)
+    {
+        var encoders = ParseEncoders(await RunAsync(path, "-encoders", cancellationToken) ?? "").ToHashSet();
+        // The profiles an encoder makes are in its help, not in the list: HE-AAC v2 is listed as `libfdk_aac:aac_he_v2`.
+        foreach (var encoder in new[] { "libfdk_aac", "aac_at" }.Where(encoders.Contains))
+        {
+            if (await RunAsync(path, "-h", $"encoder={encoder}", cancellationToken) is { } help && help.Contains("aac_he_v2"))
+                encoders.Add($"{encoder}:aac_he_v2");
+        }
+
+        return encoders;
+    }
 
     /// <summary>The audio and video encoders in the output of <c>ffmpeg -encoders</c>.</summary>
     internal static IReadOnlySet<string> ParseEncoders(string output) =>
@@ -157,7 +167,10 @@ public sealed partial class FfmpegLocator(
             .Select(parts => parts[1].Trim())
             .ToHashSet();
 
-    private static async Task<string?> RunAsync(string path, string argument, CancellationToken cancellationToken)
+    private static async Task<string?> RunAsync(string path, string argument, CancellationToken cancellationToken) =>
+        await RunAsync(path, argument, null, cancellationToken);
+
+    private static async Task<string?> RunAsync(string path, string argument, string? value, CancellationToken cancellationToken)
     {
         try
         {
@@ -169,6 +182,8 @@ public sealed partial class FfmpegLocator(
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
+            if (value is not null)
+                start.ArgumentList.Add(value);
             using var process = Process.Start(start)!;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));

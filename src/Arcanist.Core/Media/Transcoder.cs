@@ -19,6 +19,11 @@ public enum TranscodeFormat
     /// libfdk_aac, or AudioToolbox on macOS: ffmpeg's own AAC encoder makes AAC-LC only.
     /// </summary>
     HeAac,
+    /// <summary>
+    /// HE-AAC v2 (SBR and parametric stereo) in ADTS: the least bits for acceptable stereo, for very slow connections.
+    /// Needs an encoder that makes it (libfdk_aac, or AudioToolbox on macOS) and an ffmpeg that reports the profile.
+    /// </summary>
+    HeAacV2,
 }
 
 /// <param name="Format">Its format for clients; null for <see cref="Lpcm"/>, which only DLNA devices get.</param>
@@ -41,9 +46,18 @@ public sealed record TranscodeProfile(
     /// <summary>Options the encoder needs after <c>-c:a</c> (the HE-AAC profile, say).</summary>
     public IReadOnlyList<string> EncoderOptions { get; init; } = [];
 
+    /// <summary>
+    /// A profile ffmpeg must report for the encoder (<c>aac_he_v2</c>); an installation lists those as
+    /// <c>encoder:profile</c> next to its encoders. Null when the encoder alone is enough.
+    /// </summary>
+    public string? NeedsProfile { get; init; }
+
     /// <summary>The encoder of this format that <paramref name="available"/> has; null when none.</summary>
-    public string? EncoderIn(IReadOnlySet<string> available) =>
-        available.Contains(Encoder) ? Encoder : Alternatives.FirstOrDefault(available.Contains);
+    public string? EncoderIn(IReadOnlySet<string> available)
+    {
+        var encoder = available.Contains(Encoder) ? Encoder : Alternatives.FirstOrDefault(available.Contains);
+        return encoder is not null && NeedsProfile is not null && !available.Contains($"{encoder}:{NeedsProfile}") ? null : encoder;
+    }
 
     /// <summary>
     /// Uncompressed 16-bit stereo at 44.1 kHz, big-endian (DLNA's LPCM): the lossless format every DLNA renderer
@@ -65,6 +79,13 @@ public sealed record TranscodeProfile(
         {
             Alternatives = ["aac_at"],
             EncoderOptions = ["-profile:a", "aac_he"],
+        },
+        // Parametric stereo only pays off below about 48 kbit/s.
+        new(TranscodeFormat.HeAacV2, "libfdk_aac", "adts", "audio/aac", 32, 16, 64)
+        {
+            Alternatives = ["aac_at"],
+            EncoderOptions = ["-profile:a", "aac_he_v2"],
+            NeedsProfile = "aac_he_v2",
         },
     ];
 
@@ -226,7 +247,7 @@ public sealed class Transcoder(FfmpegLocator locator, IOptions<TranscodingOption
         TranscodeFormat.Opus => ("ogg", ".opus"),
         TranscodeFormat.Mp3 => ("mp3", ".mp3"),
         // ADTS cannot hold tags; MP4 can.
-        TranscodeFormat.Aac or TranscodeFormat.HeAac => ("ipod", ".m4a"),
+        TranscodeFormat.Aac or TranscodeFormat.HeAac or TranscodeFormat.HeAacV2 => ("ipod", ".m4a"),
         _ => ("flac", ".flac"),
     };
 
@@ -264,7 +285,7 @@ public sealed class Transcoder(FfmpegLocator locator, IOptions<TranscodingOption
             }
 
             // MP3 holds at most two channels; HE-AAC's SBR is for stereo (more channels need far more bits).
-            if (profile.Format is TranscodeFormat.Mp3 or TranscodeFormat.HeAac)
+            if (profile.Format is TranscodeFormat.Mp3 or TranscodeFormat.HeAac or TranscodeFormat.HeAacV2)
             {
                 start.ArgumentList.Add("-ac");
                 start.ArgumentList.Add("2");

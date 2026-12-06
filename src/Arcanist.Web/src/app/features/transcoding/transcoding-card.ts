@@ -34,8 +34,13 @@ const Targets: { format: TranscodeFormat; bitRate: number; label: string }[] = [
   { format: 'MP3', bitRate: 320, label: 'MP3 320 kbit/s' },
   { format: 'AAC', bitRate: 256, label: 'AAC 256 kbit/s' },
   // Only with an ffmpeg that encodes HE-AAC (libfdk_aac, or macOS's aac_at).
+  { format: 'HE_AAC', bitRate: 96, label: 'HE-AAC 96 kbit/s' },
   { format: 'HE_AAC', bitRate: 64, label: 'HE-AAC 64 kbit/s' },
   { format: 'HE_AAC', bitRate: 48, label: 'HE-AAC 48 kbit/s' },
+  // The same, with parametric stereo: only with an ffmpeg that reports HE-AAC v2.
+  { format: 'HE_AAC_V2', bitRate: 48, label: 'HE-AAC v2 48 kbit/s' },
+  { format: 'HE_AAC_V2', bitRate: 32, label: 'HE-AAC v2 32 kbit/s' },
+  { format: 'HE_AAC_V2', bitRate: 24, label: 'HE-AAC v2 24 kbit/s' },
 ];
 
 /** Decimal gigabytes, as sizes are shown everywhere in the panel. */
@@ -169,7 +174,7 @@ const Ages = [7, 30, 90, 365];
                   </label>
                 }
               </div>
-              @if (s.ffmpegAvailable && !heAac()) {
+              @if (s.ffmpegAvailable && (!heAac() || !heAacV2())) {
                 <p class="text-xs text-muted-foreground">
                   {{ 'transcoding.pregenerate.noHeAac' | t }}
                   <a class="underline" [href]="guide" target="_blank" rel="noopener">{{
@@ -278,8 +283,15 @@ export class TranscodingCard implements OnInit, OnDestroy {
 
   /** This server's ffmpeg encodes HE-AAC: only then are its versions offered. */
   protected readonly heAac = computed(() => this.status()?.formats.includes('HE_AAC') ?? false);
+  /** ...and HE-AAC v2, which not every build that has HE-AAC reports. */
+  protected readonly heAacV2 = computed(
+    () => this.status()?.formats.includes('HE_AAC_V2') ?? false,
+  );
   protected readonly targets = computed(() =>
-    Targets.filter((t) => t.format !== 'HE_AAC' || this.heAac()),
+    Targets.filter(
+      (t) =>
+        (t.format !== 'HE_AAC' || this.heAac()) && (t.format !== 'HE_AAC_V2' || this.heAacV2()),
+    ),
   );
 
   protected readonly cachePercent = computed(() => {
@@ -341,7 +353,11 @@ export class TranscodingCard implements OnInit, OnDestroy {
           cacheMaxBytes: this.cacheMaxBytes,
           cacheMaxAgeDays: this.cacheMaxAgeDays,
           // HE-AAC versions an ffmpeg without the encoder cannot make: the server refuses them.
-          pregenerate: this.pregenerate().filter((t) => t.format !== 'HE_AAC' || this.heAac()),
+          pregenerate: this.pregenerate().filter(
+            (t) =>
+              (t.format !== 'HE_AAC' || this.heAac()) &&
+              (t.format !== 'HE_AAC_V2' || this.heAacV2()),
+          ),
           pregenerateLibraries:
             this.allLibraries() || !this.libraryIds().length ? null : this.libraryIds(),
           pregenerateOnlyLossless: this.onlyLossless,

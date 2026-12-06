@@ -36,6 +36,7 @@ internal static partial class SubsonicMethods
             "opus" or "ogg" => TranscodeFormat.Opus,
             "aac" or "m4a" => TranscodeFormat.Aac,
             "heaac" or "he-aac" or "he_aac" or "aac_he" => TranscodeFormat.HeAac,
+            "heaacv2" or "he-aac-v2" or "he_aac_v2" or "aac_he_v2" => TranscodeFormat.HeAacV2,
             // MP3, or a format Arcanist does not convert to: MP3 plays everywhere.
             _ => TranscodeFormat.Mp3,
         };
@@ -55,7 +56,8 @@ internal static partial class SubsonicMethods
         if (available.Count == 0)
             (format, maxBitRate, offset) = (null, null, null);
         else if (format is { } chosen && !available.Contains(chosen))
-            format = chosen == TranscodeFormat.HeAac && available.Contains(TranscodeFormat.Aac) ? TranscodeFormat.Aac
+            format = chosen == TranscodeFormat.HeAacV2 && available.Contains(TranscodeFormat.HeAac) ? TranscodeFormat.HeAac
+                : chosen is TranscodeFormat.HeAac or TranscodeFormat.HeAacV2 && available.Contains(TranscodeFormat.Aac) ? TranscodeFormat.Aac
                 : available.Contains(TranscodeFormat.Mp3) ? TranscodeFormat.Mp3 : available[0];
 
         return await MediaResponses.StreamAsync(call.Http, id, null, false, format, maxBitRate, offset, call.Cancellation);

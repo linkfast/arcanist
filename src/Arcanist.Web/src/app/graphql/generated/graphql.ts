@@ -402,7 +402,8 @@ export type FfmpegDownloadState =
   | 'INSTALLING';
 
 export type FfmpegFeatureKind =
-  | 'HE_AAC';
+  | 'HE_AAC'
+  | 'HE_AAC_V2';
 
 export type FfmpegSource =
   | 'CONFIGURED'
@@ -983,6 +984,7 @@ export type TranscodeFormat =
   | 'AAC'
   | 'FLAC'
   | 'HE_AAC'
+  | 'HE_AAC_V2'
   | 'MP3'
   | 'OPUS';
 

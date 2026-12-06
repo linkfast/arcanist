@@ -166,9 +166,15 @@ public static class MediaResponses
                 ? TranscodeFormat.Flac
                 : TranscodeFormat.Mp3);
             // HE-AAC needs an encoder most ffmpeg builds lack (a default chosen with one, say): AAC-LC plays the same.
-            if (profile.Format == TranscodeFormat.HeAac
+            // HE-AAC v2 falls back to HE-AAC when that is all the ffmpeg makes.
+            if (profile.Format is TranscodeFormat.HeAac or TranscodeFormat.HeAacV2
                 && context.RequestServices.GetRequiredService<FfmpegLocator>().Current is { } ffmpeg && profile.EncoderIn(ffmpeg.Encoders) is null)
-                profile = TranscodeProfile.For(TranscodeFormat.Aac);
+            {
+                var heAac = TranscodeProfile.For(TranscodeFormat.HeAac);
+                profile = profile.Format == TranscodeFormat.HeAacV2 && heAac.EncoderIn(ffmpeg.Encoders) is not null
+                    ? heAac
+                    : TranscodeProfile.For(TranscodeFormat.Aac);
+            }
             var remaining = Math.Max(0, target.DurationMs / 1000.0 - offset);
             var rate = profile.Clamp(maxBitRate ?? (segment ? 320 : null));
 

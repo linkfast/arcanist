@@ -1013,6 +1013,7 @@ export const es: Dictionary = {
         none: 'Ninguna. HE-AAC necesita un ffmpeg con libfdk_aac (o el de macOS, con aac_at).',
         guide: 'Cómo instalar uno',
         HE_AAC: 'HE-AAC',
+        HE_AAC_V2: 'HE-AAC v2',
       },
       removeHelp: 'Se usará el configurado o el del sistema, si hay.',
       description:
@@ -1934,7 +1935,7 @@ export const es: Dictionary = {
       formats: 'Formatos',
       libraries: 'Bibliotecas',
       noHeAac:
-        'HE-AAC no está disponible: este ffmpeg no lo codifica. Necesita uno con libfdk_aac (o el de macOS, con aac_at).',
+        'Algunas versiones HE-AAC no están disponibles: este ffmpeg no las codifica (HE-AAC v2 también necesita que el codificador lo ofrezca). Necesita uno con libfdk_aac (o el de macOS, con aac_at).',
       allLibraries: 'Todas (locales y S3)',
       onlyLossless:
         'Solo de originales sin pérdida (FLAC, WAV…): los MP3 y similares ya suelen ser pequeños',

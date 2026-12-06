@@ -35,6 +35,8 @@ public enum FfmpegFeatureKind
 {
     /// <summary>Converting to HE-AAC (the <c>HE_AAC</c> transcoding format).</summary>
     HeAac,
+    /// <summary>Converting to HE-AAC v2 (the <c>HE_AAC_V2</c> transcoding format).</summary>
+    HeAacV2,
 }
 
 /// <param name="Encoder">The ffmpeg encoder that gives it (<c>libfdk_aac</c>, <c>aac_at</c>).</param>
@@ -126,8 +128,15 @@ public sealed class FfmpegService(
         File.Exists(locator.DownloadedExecutable),
         Features(resolution.Installation));
 
-    public static IReadOnlyList<FfmpegFeature> Features(FfmpegInstallation? installation) =>
-        installation is not null && TranscodeProfile.For(TranscodeFormat.HeAac).EncoderIn(installation.Encoders) is { } encoder
-            ? [new FfmpegFeature(FfmpegFeatureKind.HeAac, encoder)]
-            : [];
+    public static IReadOnlyList<FfmpegFeature> Features(FfmpegInstallation? installation)
+    {
+        var features = new List<FfmpegFeature>();
+        if (installation is null)
+            return features;
+        if (TranscodeProfile.For(TranscodeFormat.HeAac).EncoderIn(installation.Encoders) is { } heAac)
+            features.Add(new FfmpegFeature(FfmpegFeatureKind.HeAac, heAac));
+        if (TranscodeProfile.For(TranscodeFormat.HeAacV2).EncoderIn(installation.Encoders) is { } heAacV2)
+            features.Add(new FfmpegFeature(FfmpegFeatureKind.HeAacV2, heAacV2));
+        return features;
+    }
 }

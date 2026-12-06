@@ -31,10 +31,18 @@ ffmpeg's own `aac` encoder makes AAC-LC only. When a client asks for `HE_AAC` an
 Arcanist sends AAC-LC instead. This happens, for example, with a default quality chosen while another ffmpeg was
 installed.
 
+### HE-AAC v2
+
+HE-AAC v2 adds parametric stereo, which makes stereo music listenable at 24–48 kbit/s. It is the `HE_AAC_V2` format
+(16 to 64 kbit/s, 32 by default). Arcanist offers it **only when the encoder reports the `aac_he_v2` profile** (it
+reads `ffmpeg -h encoder=libfdk_aac` when it finds the ffmpeg). `libfdk_aac` has it; an `aac_at` that does not list it
+does not. Asked for `HE_AAC_V2` without that, the server sends HE-AAC, or AAC-LC if there is no HE-AAC either.
+
 To check an ffmpeg:
 
 ```sh
 ffmpeg -hide_banner -encoders | grep -E "libfdk_aac|aac_at"
+ffmpeg -hide_banner -h encoder=libfdk_aac | grep aac_he_v2
 ```
 
 On Windows, use `findstr` instead of `grep`. After switching ffmpeg, the **Transcoding** page lists HE-AAC among the

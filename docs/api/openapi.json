@@ -20231,7 +20231,8 @@
       },
       "FfmpegFeatureKind": {
         "enum": [
-          "HE_AAC"
+          "HE_AAC",
+          "HE_AAC_V2"
         ]
       },
       "FfmpegSource": {
@@ -32767,7 +32768,8 @@
           "MP3",
           "AAC",
           "FLAC",
-          "HE_AAC"
+          "HE_AAC",
+          "HE_AAC_V2"
         ]
       },
       "TranscodeTarget": {

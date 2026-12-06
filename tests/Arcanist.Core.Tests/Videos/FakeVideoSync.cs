@@ -23,8 +23,16 @@ public sealed class BreakingVideoSync : IVideoSyncProvider
     public IVideoSyncAligner Create() => new FakeVideoSyncAligner(breaksOnLong: true);
 }
 
+/// <summary>The same, but it never comes back from the longest video (for as long as the test lasts).</summary>
+public sealed class HangingVideoSync : IVideoSyncProvider
+{
+    public int Version => 1;
+
+    public IVideoSyncAligner Create() => new FakeVideoSyncAligner(hangsOnLong: true);
+}
+
 /// <summary>Reads nothing itself, so the server decodes both sides with ffmpeg and pushes their samples, kept here.</summary>
-public sealed class FakeVideoSyncAligner(bool breaksOnLong = false) : IVideoSyncAligner
+public sealed class FakeVideoSyncAligner(bool breaksOnLong = false, bool hangsOnLong = false) : IVideoSyncAligner
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -62,6 +70,8 @@ public sealed class FakeVideoSyncAligner(bool breaksOnLong = false) : IVideoSync
     {
         var (samples, rate) = Mono(VideoSyncSide.Video);
         var length = (int)(samples.LongLength * 1000 / rate);
+        if (hangsOnLong && length > 38_000)
+            Thread.Sleep(TimeSpan.FromMinutes(2));
         if (breaksOnLong && length > 38_000)
             throw new InvalidOperationException("The aligner broke.");
         // 5 s of a scene, 30 s of the song, 4 s of a scene; and 3 s of a scene, then 20 s of the song. Others are not it.

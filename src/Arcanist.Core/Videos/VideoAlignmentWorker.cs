@@ -50,6 +50,12 @@ public sealed class VideoAlignmentWorker(
     private readonly ConcurrentDictionary<Guid, DateTime> _unreadable = new();
     private bool _toldBroken;
 
+    /// <summary>
+    /// How long one video may take. Past it the queue goes on without it: its ffmpeg is killed, and an aligner that
+    /// never returns is left behind on its own thread.
+    /// </summary>
+    internal TimeSpan Limit { get; set; } = TimeSpan.FromMinutes(20);
+
     public void Wake()
     {
         if (_wake.CurrentCount == 0)
@@ -130,18 +136,25 @@ public sealed class VideoAlignmentWorker(
         if (await DbAsync(db => NextAsync(db, version, ffmpegPath is not null, streaming, cancellationToken), cancellationToken) is not { } item)
             return streaming ? TimeSpan.FromSeconds(15) : IdleDelay;
 
+        // Said before starting, so that a log shows which video a stuck queue is on.
+        logger.LogInformation("Syncing music video {Path} with its song", item.VideoPath);
         try
         {
+            var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(Limit);
+            var token = limit.Token;
             var outcome = await Task.Factory.StartNew(() =>
             {
                 Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
-                return Align(provider, item, ffmpegPath, cancellationToken);
-            }, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                return Align(provider, item, ffmpegPath, token);
+            }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default).WaitAsync(Limit, cancellationToken);
+            limit.Dispose();
 
             if (outcome is not null)
             {
                 await DbAsync(db => SaveAsync(db, version, item, outcome, cancellationToken), cancellationToken);
                 signals.Aligned(item.VideoId);
+                logger.LogInformation("Music video {Path} listened to: {Result} {Error}", item.VideoPath, outcome.Status, outcome.Error);
                 return TimeSpan.Zero;
             }
         }

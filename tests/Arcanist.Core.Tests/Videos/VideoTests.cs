@@ -8,6 +8,7 @@ using Arcanist.Core.Data.Entities;
 using Arcanist.Core.Setup;
 using Arcanist.Core.Tests.Media;
 using Arcanist.Core.Tests.Scanning;
+using Arcanist.Core.Videos;
 using Arcanist.Extensibility;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -714,6 +715,14 @@ public sealed class VideoTests : IAsyncLifetime
         Assert.Equal((4, 1, 0, 1, 0, 2), Counts(overview));
         var card = await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/settings", ArcanistFactory.Json, Cancel);
         Assert.Equal((1, 1), (card.GetProperty("aligned").GetInt32(), card.GetProperty("pending").GetInt32()));
+    }
+
+    [Fact]
+    public async Task A_video_the_aligner_never_returns_from_is_left_behind()
+    {
+        await StartAsync(services => services.GetRequiredService<VideoAlignmentWorker>().Limit = TimeSpan.FromSeconds(10), provider: new HangingVideoSync());
+        var other = Named(await VideosAsync(), "Band - Song (Official Video).mp4").GetProperty("id").GetString()!;
+        Assert.Equal("READY", (await AlignedAsync(other)).GetProperty("sync").GetString());
     }
 
     private async Task<JsonElement> OverviewAsync() =>

@@ -32,6 +32,7 @@ const Qualities: Quality[] = [
   ...[320, 256, 192, 128].map((rate) => ({ format: 'MP3' as TranscodeFormat, maxBitRate: rate })),
   // Only with an ffmpeg that encodes it (libfdk_aac, or macOS): otherwise the server sends AAC.
   ...[96, 64, 48].map((rate) => ({ format: 'HE_AAC' as TranscodeFormat, maxBitRate: rate })),
+  ...[48, 32, 24].map((rate) => ({ format: 'HE_AAC_V2' as TranscodeFormat, maxBitRate: rate })),
 ];
 
 const key = (quality: Quality): string =>
@@ -89,10 +90,13 @@ export class ClientQualityCard implements OnInit {
   protected readonly chosen: Record<Client, string> = { desktop: '', web: '', mobile: '' };
   /** This server's ffmpeg encodes HE-AAC (most builds do not). */
   protected readonly heAac = signal(false);
+  /** ...and HE-AAC v2. */
+  protected readonly heAacV2 = signal(false);
 
   async ngOnInit(): Promise<void> {
     const result = await this.gql.query(StreamingDefaultsQuery);
     this.heAac.set(result.serverInfo.transcodingFormats.includes('HE_AAC'));
+    this.heAacV2.set(result.serverInfo.transcodingFormats.includes('HE_AAC_V2'));
     this.show(result.streamingDefaults);
   }
 
@@ -104,9 +108,16 @@ export class ClientQualityCard implements OnInit {
     if (!quality.format) return this.i18n.t('transcoding.clients.original');
     if (quality.format === 'FLAC') return this.i18n.t('transcoding.clients.flac');
     const name =
-      quality.format === 'OPUS' ? 'Opus' : quality.format === 'HE_AAC' ? 'HE-AAC' : quality.format;
+      quality.format === 'OPUS'
+        ? 'Opus'
+        : quality.format === 'HE_AAC'
+          ? 'HE-AAC'
+          : quality.format === 'HE_AAC_V2'
+            ? 'HE-AAC v2'
+            : quality.format;
     const missing =
-      quality.format === 'HE_AAC' && !this.heAac()
+      (quality.format === 'HE_AAC' && !this.heAac()) ||
+      (quality.format === 'HE_AAC_V2' && !this.heAacV2())
         ? ` (${this.i18n.t('transcoding.clients.heAacMissing')})`
         : '';
     return `${name} ${quality.maxBitRate} kbit/s${missing}`;

@@ -92,7 +92,7 @@ public sealed class TranscodingService(
             errors.Add("pregenerate", ErrorCodes.TooMany);
         // HE-AAC only with an encoder for it: most ffmpeg builds have none, and versions it cannot make never come.
         var installation = await ffmpeg.GetAsync(cancellationToken);
-        if (input.Pregenerate.Any(t => t.Format == TranscodeFormat.HeAac
+        if (input.Pregenerate.Any(t => t.Format is TranscodeFormat.HeAac or TranscodeFormat.HeAacV2
                                        && (installation is null || TranscodeProfile.For(t.Format).EncoderIn(installation.Encoders) is null)))
             errors.Add("pregenerate", ErrorCodes.TranscodingUnavailable);
         if (input.PregenerateLibraries is { Count: > 0 } libraries

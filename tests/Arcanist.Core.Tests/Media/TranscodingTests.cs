@@ -105,6 +105,18 @@ public sealed class TranscodingTests : IAsyncLifetime
         Assert.Equal("aac_at", heAac.EncoderIn(new HashSet<string> { "aac", "aac_at" }));
         Assert.Equal("libfdk_aac", heAac.EncoderIn(new HashSet<string> { "aac_at", "libfdk_aac" }));
         Assert.Null(heAac.EncoderIn(new HashSet<string> { "aac" }));
+
+        // HE-AAC v2 also needs the encoder to report its profile (ffmpeg lists that as `encoder:profile`).
+        foreach (var spelling in new[] { "HE_AAC_V2", "he-aac-v2", "heaacv2" })
+        {
+            Assert.True(TranscodeProfile.TryParse(spelling, out var parsedV2), spelling);
+            Assert.Equal(TranscodeFormat.HeAacV2, parsedV2);
+        }
+
+        var heAacV2 = TranscodeProfile.For(TranscodeFormat.HeAacV2);
+        Assert.Null(heAacV2.EncoderIn(new HashSet<string> { "aac", "libfdk_aac" }));
+        Assert.Equal("libfdk_aac", heAacV2.EncoderIn(new HashSet<string> { "libfdk_aac", "libfdk_aac:aac_he_v2" }));
+        Assert.Equal("aac_at", heAacV2.EncoderIn(new HashSet<string> { "aac_at", "aac_at:aac_he_v2" }));
     }
 
     [Fact]

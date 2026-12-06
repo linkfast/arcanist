@@ -2082,6 +2082,7 @@ type FfmpegFeature {
 
 enum FfmpegFeatureKind {
   HE_AAC
+  HE_AAC_V2
 }
 
 type TranscodingStatus {
@@ -2115,6 +2116,7 @@ enum TranscodeFormat {
   AAC
   FLAC
   HE_AAC
+  HE_AAC_V2
 }
 
 type PregenerateProgress {

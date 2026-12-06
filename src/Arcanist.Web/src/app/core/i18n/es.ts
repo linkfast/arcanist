@@ -3727,6 +3727,9 @@ export const es: Dictionary = {
     cloud_sync_failed:
       'La sincronización se detuvo por un error inesperado. Revisa el registro del servidor.',
     s3_unavailable: 'Las bibliotecas en S3 necesitan el plan Cloud.',
+    video_not_syncable:
+      'Este videoclip no tiene una canción de este servidor con la que sincronizarlo.',
+    video_sync_unavailable: 'No hay ninguna extensión instalada que sincronice videoclips.',
     cloud_plus_required:
       'Esto necesita la extensión Ultimate Cloud Plus (en Extensiones > Marketplace).',
     s3_only_library: 'Una biblioteca en S3 nunca puede ser la única: crea antes otra biblioteca.',
@@ -3991,7 +3994,7 @@ export const es: Dictionary = {
     settingsLink: 'Ajustes de videoclips',
     title: 'Videoclips',
     subtitle:
-      'Los videoclips de las bibliotecas: junto a su canción, con su nombre o subidos. Con la canción enlazada suenan con su audio de la biblioteca donde coincide.',
+      'Los videoclips de las bibliotecas: junto a su canción, con su nombre o subidos. Sincronizados con su canción (con ULTIMATE inSYNC, de la extensión Ultimate Cloud Plus, o a mano) suenan con su audio de la biblioteca.',
     search: 'Buscar por título o artista',
     find: 'Buscar',
     count: '{count} videoclips',
@@ -4002,7 +4005,7 @@ export const es: Dictionary = {
     unknownArtist: 'Artista desconocido',
     song: {
       label: 'Canción',
-      none: 'Aún no está enlazado a una canción: enlázalo abajo para verlo con el audio de la canción.',
+      none: 'Aún no está enlazado a una canción: enlázalo abajo para poder sincronizarlo con su audio.',
       file: 'El archivo dice',
     },
     liveBadge: 'En vivo',
@@ -4050,9 +4053,26 @@ export const es: Dictionary = {
     },
     sync: {
       READY: 'Sincronizado',
+      MANUAL: 'Sincronizado manualmente',
       NO_MATCH: 'Otra versión',
       PENDING: 'Sincronizando',
       UNAVAILABLE: 'Sin sincronía',
+    },
+    notice: {
+      noExtension:
+        'Este videoclip no está sincronizado: la extensión que los sincroniza (Ultimate Cloud Plus) no está instalada o activa en el servidor.',
+      NO_MATCH: 'Este videoclip no está sincronizado: suena otra versión de la canción.',
+      PENDING: 'Este videoclip aún no está sincronizado: se está en ello.',
+      UNAVAILABLE: 'Este videoclip no está sincronizado.',
+    },
+    manual: {
+      title: 'Sincronizar a mano',
+      help: 'Indica en qué segundo del video empieza la canción y compruébalo aquí. Un número negativo significa que el video empieza con la canción ya avanzada. Gana a la sincronía automática.',
+      offset: 'La canción empieza en (s)',
+      here: 'Usar la posición actual del video',
+      save: 'Guardar',
+      remove: 'Quitar el ajuste manual',
+      removed: 'Ajuste manual quitado',
     },
     link: {
       label: 'Canción',
@@ -4075,10 +4095,10 @@ export const es: Dictionary = {
         '{videos} videoclips, {linked} con canción, {aligned} sincronizados, {pending} por sincronizar.',
       countsNoSync: '{videos} videoclips, {linked} con canción.',
       needsSync:
-        'Sincronizar los videoclips con sus canciones (ULTIMATE Sync) necesita la extensión Ultimate Cloud Plus, sin plan de pago. Sin ella suenan con su propio audio.',
+        'La sincronía automática de los videoclips con sus canciones (ULTIMATE inSYNC) necesita la extensión Ultimate Cloud Plus, sin plan de pago. Sin ella suenan con su propio audio, salvo los que sincronices a mano en Videoclips.',
       defaultAudio: 'Audio por defecto',
       defaultAudioHelp:
-        '«Canción + video» pone el audio de la biblioteca donde el video toca la canción y deja el del video en diálogos, intros y escenas. Cada usuario puede elegir otro en Mi cuenta, y los reproductores cambiarlo en vivo.',
+        '«Canción + video» pone, en los videoclips sincronizados, el audio de la biblioteca donde el video toca la canción y deja el del video en diálogos, intros y escenas. Cada usuario puede elegir otro en Mi cuenta, y los reproductores cambiarlo en vivo.',
       cache: 'Caché de versiones',
       usage: 'Caché: {cache}. Preparado: {prepared}.',
       prepare: 'Versiones preparadas (HLS)',

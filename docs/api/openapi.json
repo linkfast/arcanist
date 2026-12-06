@@ -13448,12 +13448,54 @@
         }
       }
     },
+    "/rest/v1/videos/{id}/sync-offset": {
+      "put": {
+        "tags": [
+          "Music videos"
+        ],
+        "summary": "Syncs a music video with its song by hand (offsetMs: where the song starts in the video), or with null goes back to the automatic sync. Requires MANAGE_LIBRARIES or EDIT_METADATA.",
+        "operationId": "SetMusicVideoSyncOffset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMusicVideoSyncOffsetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoClip"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rest/v1/videos/{id}/realign": {
       "post": {
         "tags": [
           "Music videos"
         ],
-        "summary": "Forgets a music video\u0027s alignment and aligns it again first of all. Requires MANAGE_LIBRARIES or EDIT_METADATA.",
+        "summary": "Forgets a music video\u0027s alignment and aligns it again first of all; needs an extension that can align. Requires MANAGE_LIBRARIES or EDIT_METADATA.",
         "operationId": "RealignMusicVideo",
         "parameters": [
           {
@@ -15599,7 +15641,9 @@
           "LYRICS_READINGS",
           "LYRICS_TRANSLATION",
           "TRACK_UPLOADER",
-          "MY_CLOUD_VIDEO_UPLOADS"
+          "MY_CLOUD_VIDEO_UPLOADS",
+          "MANUAL_VIDEO_SYNC",
+          "VIDEO_AUTO_SYNC"
         ]
       },
       "AppPassword": {
@@ -29243,6 +29287,23 @@
           }
         }
       },
+      "SetMusicVideoSyncOffsetInput": {
+        "required": [
+          "offsetMs"
+        ],
+        "type": "object",
+        "properties": {
+          "offsetMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "SetMyDlnaStarTracksInput": {
         "required": [
           "shown"
@@ -34230,6 +34291,25 @@
                 "$ref": "#/components/schemas/VideoClipSong"
               }
             ]
+          },
+          "syncMethod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VideoSyncMethod"
+              }
+            ]
+          },
+          "manualOffsetMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -34606,6 +34686,13 @@
           "NO_MATCH",
           "PENDING",
           "UNAVAILABLE"
+        ]
+      },
+      "VideoSyncMethod": {
+        "enum": [
+          "AUTOMATIC",
+          "MANUAL",
+          null
         ]
       },
       "VideoVersion": {

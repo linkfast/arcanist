@@ -85,6 +85,12 @@ public sealed class MusicVideo : Entity
     /// <summary>Linked or unlinked by a person: scans and the linker leave it alone.</summary>
     public bool LinkLocked { get; set; }
 
+    /// <summary>
+    /// A person's own sync (see <see cref="Videos.ManualSync"/>): where the song starts in the video, in
+    /// milliseconds. Null while the sync is the aligner's, if any. Cleared when the song or the file changes.
+    /// </summary>
+    public int? ManualSyncOffsetMs { get; set; }
+
     public DateTime AddedAt { get; set; }
 
     public DateTime ScannedAt { get; set; }

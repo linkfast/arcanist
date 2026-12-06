@@ -156,8 +156,8 @@ export const TOURS: Record<string, Tour> = {
       {
         title: { es: 'Videoclips', en: 'Music videos' },
         body: {
-          es: 'Los videos de tus bibliotecas. Enlazados a su canción, suenan con el audio de la biblioteca donde coinciden.',
-          en: 'The videos in your libraries. Linked to their song, they play with the library’s audio where they match.',
+          es: 'Los videos de tus bibliotecas. Sincronizados con su canción, suenan con el audio de la biblioteca.',
+          en: 'The videos in your libraries. Synced with their song, they play with the library’s audio.',
         },
       },
       {
@@ -172,8 +172,8 @@ export const TOURS: Record<string, Tour> = {
         target: '[data-tour="videos-list"]',
         title: { es: 'Abre un videoclip', en: 'Open a music video' },
         body: {
-          es: 'Pulsa uno para verlo, cambiar entre el audio de la canción y el del video, o enlazarlo a otra canción.',
-          en: 'Press one to watch it, switch between the song’s audio and the video’s, or link it to another song.',
+          es: 'Pulsa uno para verlo, cambiar entre el audio de la canción y el del video, enlazarlo a otra canción o sincronizarlo a mano.',
+          en: 'Press one to watch it, switch between the song’s audio and the video’s, link it to another song or sync it by hand.',
         },
       },
     ],

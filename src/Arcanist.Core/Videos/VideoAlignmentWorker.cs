@@ -164,7 +164,7 @@ public sealed class VideoAlignmentWorker(
             var song = video is null ? null : await VideoAudio.SongAsync(db, video.TrackId, video.RecordingId, db.MediaFiles, cancellationToken);
             var current = video is not null && song is not null && await db.VideoAlignments.AnyAsync(a => a.VideoHash == video.ContentHash
                 && a.AudioHash == song.ContentHash && a.AlignerVersion == version && !(withFfmpeg && a.State == VideoAlignmentState.NeedsFfmpeg), cancellationToken);
-            if (video is null || video.MissingSince is not null || song is null || current
+            if (video is null || video.MissingSince is not null || song is null || current || video.ManualSyncOffsetMs is not null
                 || video.LibrarySource.Kind is not (LibrarySourceKind.Local or LibrarySourceKind.S3))
             {
                 await db.VideoAlignmentRequests.Where(r => r.VideoId == id).ExecuteDeleteAsync(cancellationToken);
@@ -181,7 +181,7 @@ public sealed class VideoAlignmentWorker(
     /// <summary>Linked, present videos on storage this server reads, with no alignment of this version.</summary>
     internal static IQueryable<MusicVideo> Pending(ArcanistDbContext db, int version, bool withFfmpeg) =>
         db.MusicVideos.AsNoTracking()
-            .Where(v => v.MissingSince == null && v.RecordingId != null
+            .Where(v => v.MissingSince == null && v.RecordingId != null && v.ManualSyncOffsetMs == null
                         && (v.LibrarySource.Kind == LibrarySourceKind.Local || v.LibrarySource.Kind == LibrarySourceKind.S3))
             .Where(v => !db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version
                                                      && !(withFfmpeg && a.State == VideoAlignmentState.NeedsFfmpeg)));

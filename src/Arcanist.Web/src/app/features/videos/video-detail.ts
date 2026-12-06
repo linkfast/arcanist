@@ -41,16 +41,20 @@ import {
   UnlockMusicVideoMutation,
 } from '../../graphql/operations';
 import { DurationPipe } from '../../shared/format';
+import { ManualSync } from './manual-sync';
 import { VideoTimeline } from './video-timeline';
 
 type Video = MusicVideoQuery['musicVideo'];
 type CloudUpload = UploadResult['uploadVideosToMyCloud'][number];
 type Song = SearchResult['tracks']['items'][number];
 
+/** How long the notice of a video that is not synced stays. */
+const NOTICE_MS = 7000;
+
 /**
  * A music video: plays it with its song's audio or its own (switching keeps the position: both have the same
- * timeline), shows where each audio plays, and lets managers link it to a song, mark it live, align it again or
- * delete it.
+ * timeline), shows where each audio plays, and lets managers link it to a song, mark it live, sync it (again, or by
+ * hand) or delete it.
  */
 @Component({
   selector: 'app-video-detail',
@@ -62,6 +66,7 @@ type Song = SearchResult['tracks']['items'][number];
     HlmSwitchImports,
     TranslatePipe,
     DurationPipe,
+    ManualSync,
     VideoTimeline,
   ],
   template: `
@@ -108,13 +113,19 @@ type Song = SearchResult['tracks']['items'][number];
           >
             {{ 'videos.audio.VIDEO' | t }}
           </button>
-          <span hlmBadge variant="secondary">{{ 'videos.sync.' + v.sync | t }}</span>
+          <span hlmBadge variant="secondary">
+            {{ 'videos.sync.' + (v.syncMethod === 'MANUAL' ? 'MANUAL' : v.sync) | t }}
+          </span>
           @if (v.coverage !== null && v.coverage !== undefined) {
             <span class="text-xs text-muted-foreground">
               {{ 'videos.coverage' | t: { percent: percent(v.coverage) } }}
             </span>
           }
         </div>
+
+        @if (notice(); as key) {
+          <p class="rounded-md border bg-muted px-3 py-2 text-sm" role="status">{{ key | t }}</p>
+        }
 
         @if (v.segments?.length) {
           <div class="grid gap-1">
@@ -277,9 +288,21 @@ type Song = SearchResult['tracks']['items'][number];
                   {{ 'videos.link.automatic' | t }}
                 </button>
               }
-              @if (v.trackId) {
+              @if (v.trackId && autoSync() && v.syncMethod !== 'MANUAL') {
                 <button hlmBtn size="sm" variant="outline" type="button" (click)="realign()">
                   {{ 'videos.realign' | t }}
+                </button>
+              }
+              @if (v.song) {
+                <button
+                  hlmBtn
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  [attr.aria-expanded]="adjusting()"
+                  (click)="adjusting.set(!adjusting())"
+                >
+                  {{ 'videos.manual.title' | t }}
                 </button>
               }
               @if (canDelete()) {
@@ -288,6 +311,18 @@ type Song = SearchResult['tracks']['items'][number];
                 </button>
               }
             </div>
+
+            @if (adjusting() && v.song; as song) {
+              <app-manual-sync
+                [videoId]="v.id"
+                [videoUrl]="v.videoAudioUrl"
+                [songId]="song.id"
+                [songDurationMs]="song.durationMs"
+                [current]="v.manualOffsetMs ?? null"
+                (started)="player.pause()"
+                (saved)="synced()"
+              />
+            }
           </div>
         }
       </div>
@@ -310,9 +345,7 @@ export class VideoDetail implements OnInit, OnDestroy {
    * The URLs played, kept while the song is the same: every read signs them again, and a new address would restart
    * the video.
    */
-  private readonly streams = signal<{ track: string; video: string; song: string | null } | null>(
-    null,
-  );
+  private readonly streams = signal<{ track: string; video: string; mix: string } | null>(null);
 
   private readonly player = viewChild<ElementRef<HTMLVideoElement>>('player');
 
@@ -324,6 +357,13 @@ export class VideoDetail implements OnInit, OnDestroy {
   private resumeAt: { time: number; playing: boolean } | null = null;
 
   protected readonly canDelete = computed(() => this.auth.can('DELETE_TRACKS'));
+
+  /** An extension that syncs videos by itself is running on the server. */
+  protected readonly autoSync = signal(false);
+  /** Why the video is not synced, shown for a few seconds (the i18n key). */
+  protected readonly notice = signal<string | null>(null);
+  protected readonly adjusting = signal(false);
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** The server sends videos to Ultimate Cloud (Ultimate Cloud Plus) and the user may download. */
   protected readonly canSendToCloud = signal(false);
@@ -358,16 +398,32 @@ export class VideoDetail implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
+    const info = (await this.gql.query(MyCloudVideoSupportQuery)).serverInfo;
+    this.autoSync.set(info.features.includes('VIDEO_AUTO_SYNC'));
     await this.load();
-    const v = this.video();
-    if (v) this.audio.set(v.sync === 'READY' ? v.audioMode : 'VIDEO');
-    await this.loadCloudSupport();
+    if (this.auth.can('DOWNLOAD') && info.features.includes('MY_CLOUD_VIDEO_UPLOADS'))
+      await this.loadCloudSupport();
+  }
+
+  /** Says for a few seconds why a video with a song does not play with it. */
+  private tellIfNotSynced(v: Video): void {
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    this.noticeTimer = null;
+    if (!v.song || v.sync === 'READY') {
+      this.notice.set(null);
+      return;
+    }
+    this.notice.set('videos.notice.' + (this.autoSync() ? v.sync : 'noExtension'));
+    this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_MS);
+  }
+
+  /** A manual sync was saved or removed: the mix is another one. */
+  protected async synced(): Promise<void> {
+    this.adjusting.set(false);
+    await this.load();
   }
 
   private async loadCloudSupport(): Promise<void> {
-    if (!this.auth.can('DOWNLOAD')) return;
-    const info = (await this.gql.query(MyCloudVideoSupportQuery)).serverInfo;
-    if (!info.features.includes('MY_CLOUD_VIDEO_UPLOADS')) return;
     this.canSendToCloud.set(true);
     await this.loadCloudUpload();
   }
@@ -401,6 +457,7 @@ export class VideoDetail implements OnInit, OnDestroy {
     this.stopPolling();
     if (this.lyricsPoll) clearTimeout(this.lyricsPoll);
     if (this.cloudPoll) clearTimeout(this.cloudPoll);
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
   }
 
   private async loadLyrics(tries = 0): Promise<void> {
@@ -509,11 +566,18 @@ export class VideoDetail implements OnInit, OnDestroy {
     const before = this.video();
     const v = (await this.gql.query(VideoQuery, { id: this.videoId() })).musicVideo;
     this.video.set(v);
-    const song = v.song?.id ?? null;
-    if (!this.streams() || this.streams()!.song !== song)
-      this.streams.set({ track: v.trackAudioUrl, video: v.videoAudioUrl, song });
+    // What the song's audio is mixed from: when it changes, the video is loaded again.
+    const mix = `${v.song?.id}|${v.syncMethod}|${v.manualOffsetMs}`;
+    if (!this.streams() || this.streams()!.mix !== mix)
+      this.streams.set({ track: v.trackAudioUrl, video: v.videoAudioUrl, mix });
     if (before) this.changed.emit(v);
-    if (!before || before.sync !== v.sync || before.trackId !== v.trackId) void this.loadLyrics();
+    const synced = !before || before.sync !== v.sync || before.syncMethod !== v.syncMethod;
+    if (synced) {
+      this.audio.set(v.sync === 'READY' ? v.audioMode : 'VIDEO');
+      this.tellIfNotSynced(v);
+    }
+    if (synced || before.trackId !== v.trackId || before.manualOffsetMs !== v.manualOffsetMs)
+      void this.loadLyrics();
 
     if (v.sync === 'PENDING') this.startPolling();
     else this.stopPolling();

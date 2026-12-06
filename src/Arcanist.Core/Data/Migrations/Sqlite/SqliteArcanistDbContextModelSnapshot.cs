@@ -1820,6 +1820,9 @@ namespace Arcanist.Core.Data.Migrations.Sqlite
                     b.Property<bool>("LiveLocked")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ManualSyncOffsetMs")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("MissingSince")
                         .HasColumnType("TEXT");
 

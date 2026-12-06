@@ -41,15 +41,19 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
         {
             var song = songs[video.Id];
             var alignment = song is null ? null : alignments.FirstOrDefault(a => a.VideoHash == video.ContentHash && a.AudioHash == song.ContentHash);
-            var sync = Sync(video, song, alignment, videoSync.Available);
+            var offset = ManualSync.OffsetFor(video, song);
+            var manual = offset is { } at ? ManualSync.Segments(at, video.DurationMs, song!.DurationMs) : null;
+            var sync = manual is not null ? VideoSync.Ready : Sync(video, song, alignment, videoSync.Available);
             var ladder = VideoLadder.For(video.Width, video.Height, video.VideoCodec, encoders);
             var versions = ladder.Select(r => new VideoVersion(r.Name, r.Height, r.Width, r.Bandwidth, r.Codec,
                 VideoStore.IsReady(store.PictureFolder(video.ContentHash, r)))).ToList();
-            var audioKey = sync == VideoSync.Ready ? VideoStore.AudioKey(VideoAudioMode.Track, song!.ContentHash, version) : "video";
+            var audioKey = offset is { } by ? ManualSync.AudioKey(song!.ContentHash, by)
+                : sync == VideoSync.Ready ? VideoStore.AudioKey(VideoAudioMode.Track, song!.ContentHash, version)
+                : "video";
             var hls = HasPreparedPicture(versions) && VideoStore.IsReady(store.AudioFolder(video.ContentHash, "video"))
                                                      && (audioKey == "video" || VideoStore.IsReady(store.AudioFolder(video.ContentHash, audioKey)));
             var stream = $"/rest/v1/videos/{video.Id}/stream?{StreamTokens.QueryParameter}={token}";
-            var segments = withSegments ? Segments(video, alignment) : null;
+            var segments = withSegments ? Segments(video, manual, alignment) : null;
             clips.Add(new VideoClip(
                 video.Id,
                 video.Title,
@@ -66,7 +70,8 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
                 video.LinkMethod,
                 video.LinkLocked,
                 sync,
-                alignment?.State == VideoAlignmentState.Aligned ? alignment.Coverage : null,
+                manual is not null ? Coverage(manual, video.DurationMs)
+                    : alignment?.State == VideoAlignmentState.Aligned ? alignment.Coverage : null,
                 mode,
                 $"{stream}&audio={(mode == VideoAudioMode.Track ? "track" : "video")}",
                 $"{stream}&audio=track",
@@ -76,7 +81,9 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
                 segments,
                 video.AddedAt,
                 manage,
-                song is not null ? described.GetValueOrDefault(song.TrackId) : null));
+                song is not null ? described.GetValueOrDefault(song.TrackId) : null,
+                manual is not null ? VideoSyncMethod.Manual : sync == VideoSync.Ready ? VideoSyncMethod.Automatic : null,
+                offset));
         }
         return clips;
     }
@@ -118,9 +125,13 @@ public sealed class VideoClips(ArcanistDbContext db, VideoSettings settings, Vid
         _ => VideoSync.Pending,
     };
 
-    private static IReadOnlyList<VideoSegment> Segments(MusicVideo video, VideoAlignment? alignment)
+    private static double Coverage(IReadOnlyList<AlignedSegment> segments, int videoDurationMs) =>
+        videoDurationMs > 0 ? segments.Where(s => s.FromTrack).Sum(s => s.VideoEndMs - s.VideoStartMs) / (double)videoDurationMs : 0;
+
+    private static IReadOnlyList<VideoSegment> Segments(MusicVideo video, IReadOnlyList<AlignedSegment>? manual, VideoAlignment? alignment)
     {
-        var segments = alignment?.State == VideoAlignmentState.Aligned ? VideoMix.Parse(alignment.Segments) : VideoMix.Whole(video.DurationMs);
+        var segments = manual
+            ?? (alignment?.State == VideoAlignmentState.Aligned ? VideoMix.Parse(alignment.Segments) : VideoMix.Whole(video.DurationMs));
         return segments.Select(s => new VideoSegment(
             s.VideoStartMs, s.VideoEndMs, s.FromTrack ? VideoAudioMode.Track : VideoAudioMode.Video,
             s.FromTrack ? s.TrackStartMs : null, s.FromTrack ? s.Rate : null, s.Similarity)).ToList();

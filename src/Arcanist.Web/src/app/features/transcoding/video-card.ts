@@ -50,7 +50,8 @@ const Heights = [2160, 1440, 1080, 720, 480, 360];
             <p class="text-xs text-muted-foreground">
               {{
                 'videos.settings.counts'
-                  | t: { videos: s.videos, linked: s.linked, aligned: s.aligned, pending: s.pending }
+                  | t
+                    : { videos: s.videos, linked: s.linked, aligned: s.aligned, pending: s.pending }
               }}
             </p>
           } @else {

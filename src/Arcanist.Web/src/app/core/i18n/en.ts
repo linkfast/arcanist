@@ -3950,6 +3950,7 @@ export const en: Dictionary = {
     none: 'No music videos',
     noneHelp:
       'Put video files (MP4, MKV, WebM, MOV) in a library, next to their song with the same name, or with “Artist - Title” in their name.',
+    noneFiltered: 'No videos match those filters',
     more: 'Show more',
     unknownArtist: 'Unknown artist',
     song: {
@@ -3994,14 +3995,42 @@ export const en: Dictionary = {
       anyPerformance: 'Any performance',
       live: 'Live',
       studio: 'Studio',
+      anySync: 'Any sync',
+      SYNCED: 'Synced',
+      SYNCING: 'Syncing',
+      UNSYNCED: 'To sync by hand',
+      NOT_SYNCABLE: 'Cannot be synced',
     },
     audio: {
       label: 'Audio:',
       TRACK: 'Song + video',
       VIDEO: "Video's audio",
     },
+    insync: {
+      by: 'Music videos are synced with their songs automatically, thanks to the {name} extension.',
+      on: 'The server syncs music videos with their songs.',
+      missing:
+        'Automatic sync is not available: it comes with the Ultimate Cloud Plus extension (no paid plan), which is not installed or active.',
+      failing:
+        'The {name} extension is on, but its sync engine cannot load on this machine: the server logs name the platform.',
+      progress: 'Automatic sync: {percent}% done',
+      paused: 'Paused: audio analysis is turned off.',
+      byHand:
+        'Sync them by hand: open a video, press “Sync by hand” and say where the song starts.',
+      askManager: 'Whoever manages the libraries can sync them by hand.',
+      count: {
+        SYNCED: 'Synced: {count}',
+        SYNCING: 'Syncing: {count}',
+        UNSYNCED: 'To sync by hand: {count}',
+        NOT_SYNCABLE: 'Cannot be synced: {count}',
+      },
+      manual: '{count} by hand',
+      install: 'Install Ultimate Cloud Plus',
+      notSyncableHelp:
+        'Videos that cannot be synced have no song (link one), play another performance (you can try by hand) or are in a source that cannot be analysed.',
+    },
     sync: {
-      READY: 'Synced',
+      READY: 'ULTIMATE inSYNC',
       MANUAL: 'Synced manually',
       NO_MATCH: 'Another performance',
       PENDING: 'Syncing',
@@ -4009,7 +4038,7 @@ export const en: Dictionary = {
     },
     notice: {
       noExtension:
-        'This music video is not synced: the extension that syncs them (Ultimate Cloud Plus) is not installed or active on the server.',
+        'This music video is not synced: the extension that syncs them (Ultimate Cloud Plus) is not installed or active on the server. It can be synced by hand.',
       NO_MATCH: 'This music video is not synced: it plays another performance of the song.',
       PENDING: 'This music video is not synced yet: it is being worked on.',
       UNAVAILABLE: 'This music video is not synced.',

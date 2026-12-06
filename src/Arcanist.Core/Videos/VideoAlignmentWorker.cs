@@ -48,6 +48,7 @@ public sealed class VideoAlignmentWorker(
 
     private readonly SemaphoreSlim _wake = new(0);
     private readonly ConcurrentDictionary<Guid, DateTime> _unreadable = new();
+    private bool _toldBroken;
 
     public void Wake()
     {
@@ -108,6 +109,12 @@ public sealed class VideoAlignmentWorker(
     /// <summary>Aligns one video and says how long to wait before the next.</summary>
     internal async Task<TimeSpan> RunOnceAsync(CancellationToken cancellationToken)
     {
+        if (videoSync.Broken is not null && !_toldBroken)
+        {
+            _toldBroken = true;
+            logger.LogWarning("The extension that syncs music videos cannot load its engine on this machine ({Platform}): videos are not synced",
+                System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier);
+        }
         if (!options.CurrentValue.Enabled || !setup.CurrentValue.Completed || !databases.IsConfigured || videoSync.Provider is not { } provider)
             return IdleDelay;
         if (!await settings.GetAsync(SettingKeys.AnalysisEnabled, true, cancellationToken))
@@ -123,21 +130,29 @@ public sealed class VideoAlignmentWorker(
         if (await DbAsync(db => NextAsync(db, version, ffmpegPath is not null, streaming, cancellationToken), cancellationToken) is not { } item)
             return streaming ? TimeSpan.FromSeconds(15) : IdleDelay;
 
-        var outcome = await Task.Factory.StartNew(() =>
+        try
         {
-            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
-            return Align(provider, item, ffmpegPath, cancellationToken);
-        }, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var outcome = await Task.Factory.StartNew(() =>
+            {
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                return Align(provider, item, ffmpegPath, cancellationToken);
+            }, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-        if (outcome is null)
+            if (outcome is not null)
+            {
+                await DbAsync(db => SaveAsync(db, version, item, outcome, cancellationToken), cancellationToken);
+                signals.Aligned(item.VideoId);
+                return TimeSpan.Zero;
+            }
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
-            _unreadable[item.VideoId] = time.GetUtcNow().UtcDateTime + RetryUnreadable;
-            await DbAsync(db => db.VideoAlignmentRequests.Where(r => r.VideoId == item.VideoId).ExecuteDeleteAsync(cancellationToken), cancellationToken);
-            return TimeSpan.Zero;
+            // One video never holds back the others: whatever the extension or a file does, the next one goes ahead.
+            logger.LogWarning(e, "Music video {Path} could not be synced; it will be tried again later", item.VideoPath);
         }
 
-        await DbAsync(db => SaveAsync(db, version, item, outcome, cancellationToken), cancellationToken);
-        signals.Aligned(item.VideoId);
+        _unreadable[item.VideoId] = time.GetUtcNow().UtcDateTime + RetryUnreadable;
+        await DbAsync(db => db.VideoAlignmentRequests.Where(r => r.VideoId == item.VideoId).ExecuteDeleteAsync(cancellationToken), cancellationToken);
         return TimeSpan.Zero;
     }
 
@@ -152,9 +167,11 @@ public sealed class VideoAlignmentWorker(
             .Select(r => r.VideoId)
             .Take(20)
             .ToListAsync(cancellationToken);
+        var skipped = _unreadable.Where(s => s.Value > now).Select(s => s.Key).ToList();
         var pending = requestedOnly
             ? []
-            : await Pending(db, version, withFfmpeg).OrderBy(v => v.AddedAt).Select(v => v.Id).Take(20).ToListAsync(cancellationToken);
+            : await Pending(db, version, withFfmpeg).Where(v => !skipped.Contains(v.Id)).OrderBy(v => v.AddedAt).Select(v => v.Id).Take(20)
+                .ToListAsync(cancellationToken);
 
         foreach (var id in requested.Concat(pending).Distinct())
         {
@@ -196,7 +213,10 @@ public sealed class VideoAlignmentWorker(
         {
             using var aligner = provider.Create();
             if (aligner is null)
+            {
+                logger.LogWarning("The extension that syncs music videos gave no aligner for {Path}", item.VideoPath);
                 return null;
+            }
 
             var video = Side(aligner, VideoSyncSide.Video, item.VideoLocation, item.VideoPath, null, null, ffmpegPath, copies, cancellationToken);
             if (video != VideoSyncStatus.Ok)
@@ -210,7 +230,7 @@ public sealed class VideoAlignmentWorker(
         }
         catch (Exception e) when (e is IOException or HttpRequestException or UnauthorizedAccessException)
         {
-            logger.LogDebug(e, "Cannot read {Path} to align it", item.VideoPath);
+            logger.LogWarning(e, "Cannot read {Path} or its song to sync them; they will be tried again later", item.VideoPath);
             return null;
         }
         finally

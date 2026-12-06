@@ -34,7 +34,7 @@ public sealed class VideoTests : IAsyncLifetime
     /// A library with a song (40 s of melody) and, next to it, its video: 5 s of a scene, the song's first 30 s,
     /// 4 s of a scene. Also a video named after the song, a live one of another performance and one of nothing here.
     /// </summary>
-    private async Task StartAsync(Action<IServiceProvider>? beforeSetup = null, bool sync = true)
+    private async Task StartAsync(Action<IServiceProvider>? beforeSetup = null, bool sync = true, IVideoSyncProvider? provider = null)
     {
         _ffmpeg = TestFfmpeg.Require();
 
@@ -60,7 +60,8 @@ public sealed class VideoTests : IAsyncLifetime
             ["Arcanist:Extensions:dlna:Enabled"] = "true",
             ["Arcanist:Dlna:Port"] = "8484",
             ["Arcanist:Extensions:subsonic:Enabled"] = "true",
-        }, services: sync ? services => services.AddSingleton<IVideoSyncProvider, FakeVideoSync>() : null);
+        }, services: provider is not null ? services => services.AddSingleton(provider)
+            : sync ? services => services.AddSingleton<IVideoSyncProvider, FakeVideoSync>() : null);
         beforeSetup?.Invoke(_factory.Services);
         await _factory.CompleteSetupAsync(new SetupLibrary("Music", [_music]));
         _admin = await _factory.CreateAuthenticatedClientAsync();
@@ -657,6 +658,75 @@ public sealed class VideoTests : IAsyncLifetime
         Assert.Equal(expected, string.Join(' ', segments.Select(s =>
             s.FromTrack ? $"T{s.VideoStartMs}-{s.VideoEndMs}@{s.TrackStartMs}" : $"V{s.VideoStartMs}-{s.VideoEndMs}")));
     }
+
+    [Fact]
+    public async Task The_overview_says_how_automatic_sync_goes_and_the_list_filters_by_it()
+    {
+        await StartAsync();
+        var linked = Ids(await VideosAsync("?linked=true"));
+        Assert.Equal(2, linked.Count);
+        foreach (var id in linked)
+            await AlignedAsync(id);
+
+        var overview = await OverviewAsync();
+        Assert.True(overview.GetProperty("available").GetBoolean());
+        Assert.False(overview.GetProperty("failing").GetBoolean());
+        // The two with a song are synced; the live one and the one of nothing here have no song.
+        Assert.Equal((4, 2, 0, 0, 0, 2), Counts(overview));
+        Assert.Equal(1.0, overview.GetProperty("progress").GetDouble());
+
+        Assert.Equal(linked.Order(), Ids(await VideosAsync("?sync=SYNCED")).Order());
+        Assert.Equal(2, (await VideosAsync("?sync=NOT_SYNCABLE")).GetProperty("totalCount").GetInt32());
+        Assert.Empty(Ids(await VideosAsync("?sync=SYNCING")));
+        Assert.Empty(Ids(await VideosAsync("?sync=UNSYNCED")));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.GetAsync("/rest/v1/videos?sync=nope", Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Without_an_extension_the_overview_counts_what_is_left_to_sync_by_hand()
+    {
+        await StartAsync(sync: false);
+        var overview = await OverviewAsync();
+        Assert.False(overview.GetProperty("available").GetBoolean());
+        Assert.Equal((4, 0, 0, 0, 2, 2), Counts(overview));
+        Assert.Equal(JsonValueKind.Null, overview.GetProperty("progress").ValueKind);
+
+        var left = Ids(await VideosAsync("?sync=UNSYNCED"));
+        Assert.Equal(2, left.Count);
+        // The one next to its song: second 5 of the video is where it starts.
+        var sidecar = Named(await VideosAsync(), "Album/01 Song.mp4").GetProperty("id").GetString()!;
+        await SetOffsetAsync(sidecar, 5000);
+
+        overview = await OverviewAsync();
+        Assert.Equal((4, 1, 1, 0, 1, 2), Counts(overview));
+        Assert.Equal([sidecar], Ids(await VideosAsync("?sync=SYNCED")));
+        Assert.Equal(left.Where(id => id != sidecar), Ids(await VideosAsync("?sync=UNSYNCED")));
+    }
+
+    [Fact]
+    public async Task A_video_that_breaks_the_aligner_does_not_hold_back_the_others()
+    {
+        await StartAsync(provider: new BreakingVideoSync());
+        var other = Named(await VideosAsync(), "Band - Song (Official Video).mp4").GetProperty("id").GetString()!;
+        Assert.Equal("READY", (await AlignedAsync(other)).GetProperty("sync").GetString());
+
+        var overview = await OverviewAsync();
+        Assert.Equal((4, 1, 0, 1, 0, 2), Counts(overview));
+        var card = await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/settings", ArcanistFactory.Json, Cancel);
+        Assert.Equal((1, 1), (card.GetProperty("aligned").GetInt32(), card.GetProperty("pending").GetInt32()));
+    }
+
+    private async Task<JsonElement> OverviewAsync() =>
+        await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/sync-overview", ArcanistFactory.Json, Cancel);
+
+    private static (int Total, int Synced, int Manual, int Syncing, int Unsynced, int NotSyncable) Counts(JsonElement overview)
+    {
+        int Of(string name) => overview.GetProperty(name).GetInt32();
+        return (Of("total"), Of("synced"), Of("manual"), Of("syncing"), Of("unsynced"), Of("notSyncable"));
+    }
+
+    private static List<string> Ids(JsonElement page) =>
+        page.GetProperty("items").EnumerateArray().Select(v => v.GetProperty("id").GetString()!).ToList();
 
     private Task<HttpResponseMessage> OffsetAsync(string id, int? offsetMs) =>
         _admin.PutAsJsonAsync($"/rest/v1/videos/{id}/sync-offset", new { offsetMs }, ArcanistFactory.Json, Cancel);

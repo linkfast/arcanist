@@ -4,9 +4,12 @@ using Arcanist.Core.Auth;
 using Arcanist.Core.Data;
 using Arcanist.Core.Data.Entities;
 using Arcanist.Core.Data.Search;
+using Arcanist.Core.Extensions;
+using Arcanist.Core.Setup;
 using Arcanist.Core.Storage;
 using Arcanist.Core.Videos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Arcanist.Core.Application.Videos;
 
@@ -25,6 +28,9 @@ public sealed class MusicVideoService(
     VideoStore store,
     VideoSignals signals,
     ILibraryStorageResolver storages,
+    ExtensionHost extensions,
+    SettingsStore serverSettings,
+    IOptionsMonitor<AnalysisOptions> analysis,
     TimeProvider time)
 {
     public async Task<VideoClipPage> ListAsync(MusicVideosInput input, CancellationToken cancellationToken)
@@ -48,9 +54,90 @@ public sealed class MusicVideoService(
         }
         if (FullTextSearch.Match(db, SearchKind.MusicVideos, input.Search) is { } hits)
             videos = videos.Where(v => hits.Any(h => h.Id == v.Id));
+        if (input.Sync is { } state)
+        {
+            var ids = InState(videos, catalog.VisibleFiles(access), state);
+            videos = videos.Where(v => ids.Contains(v.Id));
+        }
 
         var (page, next, total) = await Keyset.PageAsync(videos, v => v.NormalizedTitle, input.After, input.First, cancellationToken);
         return new VideoClipPage(await clips.BuildAsync(page, access, guard.SessionId, catalog.VisibleFiles(access), false, cancellationToken), next, total);
+    }
+
+    /// <summary>How the sync of the videos the user sees is going, in all libraries or one.</summary>
+    public async Task<VideoSyncOverview> SyncOverviewAsync(Guid? libraryId, CancellationToken cancellationToken)
+    {
+        var access = guard.Authenticated();
+        var videos = catalog.VisibleVideos(access);
+        if (Libraries.VirtualLibraries.Filter(libraryId) is { } library)
+        {
+            if (!access.CanAccessLibrary(library))
+                throw new ArcanistException.NotFound();
+            videos = videos.Where(v => v.LibrarySource.LibraryId == library);
+        }
+
+        var provider = videoSync.Provider;
+        var files = catalog.VisibleFiles(access);
+        var states = Describe(videos, files);
+        var total = await videos.CountAsync(cancellationToken);
+        var synced = await states.CountAsync(x => x.HasSong && (x.Manual || x.Aligned), cancellationToken);
+        var manual = await states.CountAsync(x => x.HasSong && x.Manual, cancellationToken);
+        var waiting = await states.CountAsync(x => x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable, cancellationToken);
+        // Listened to without a match: done too, as far as the automatic sync goes.
+        var unmatched = await states.CountAsync(x => x.HasSong && !x.Manual && !x.Aligned && x.Failed && x.Readable, cancellationToken);
+        var syncing = provider is null ? 0 : waiting;
+        var done = synced - manual + unmatched;
+        var paused = !analysis.CurrentValue.Enabled
+                     || !await serverSettings.GetAsync(SettingKeys.AnalysisEnabled, true, cancellationToken);
+        var broken = videoSync.Broken;
+        return new VideoSyncOverview(provider is not null, (provider ?? broken) is { } offered ? extensions.NameOf(offered) : null, broken is not null, paused, total, synced, manual,
+            syncing, waiting - syncing, total - synced - waiting,
+            provider is null || done + syncing == 0 ? null : done / (double)(done + syncing));
+    }
+
+    /// <summary>What decides a video's sync state, for the user's copies of its song (see <see cref="VideoClips.Sync"/>).</summary>
+    private sealed class SyncFacts
+    {
+        public Guid Id { get; init; }
+        public bool HasSong { get; init; }
+        public bool Manual { get; init; }
+        public bool Readable { get; init; }
+        public bool Aligned { get; init; }
+        public bool Failed { get; init; }
+    }
+
+    private IQueryable<SyncFacts> Describe(IQueryable<MusicVideo> videos, IQueryable<MediaFile> files)
+    {
+        // Without an aligner the version matches no alignment: only manual syncs play with their song.
+        var version = videoSync.Version;
+        var songs = files.Where(f => f.MissingSince == null
+                                     && (f.LibrarySource.Kind == LibrarySourceKind.Local || f.LibrarySource.Kind == LibrarySourceKind.S3));
+        // Initializers, not a constructor: EF can only filter further on those.
+        return videos.Select(v => new SyncFacts
+        {
+            Id = v.Id,
+            HasSong = songs.Any(f => f.TrackId == v.TrackId || (v.RecordingId != null && f.Track.RecordingId == v.RecordingId)),
+            Manual = v.ManualSyncOffsetMs != null,
+            Readable = v.LibrarySource.Kind == LibrarySourceKind.Local || v.LibrarySource.Kind == LibrarySourceKind.S3,
+            Aligned = db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version && a.State == VideoAlignmentState.Aligned
+                && songs.Any(f => f.ContentHash == a.AudioHash && (f.TrackId == v.TrackId || (v.RecordingId != null && f.Track.RecordingId == v.RecordingId)))),
+            Failed = db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version && a.State != VideoAlignmentState.Aligned
+                && songs.Any(f => f.ContentHash == a.AudioHash && (f.TrackId == v.TrackId || (v.RecordingId != null && f.Track.RecordingId == v.RecordingId)))),
+        });
+    }
+
+    private IQueryable<Guid> InState(IQueryable<MusicVideo> videos, IQueryable<MediaFile> files, VideoSyncFilter state)
+    {
+        var facts = Describe(videos, files);
+        var available = videoSync.Available;
+        facts = state switch
+        {
+            VideoSyncFilter.Synced => facts.Where(x => x.HasSong && (x.Manual || x.Aligned)),
+            VideoSyncFilter.Syncing => facts.Where(x => available && x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable),
+            VideoSyncFilter.Unsynced => facts.Where(x => !available && x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable),
+            _ => facts.Where(x => !x.HasSong || (!x.Manual && !x.Aligned && (x.Failed || !x.Readable))),
+        };
+        return facts.Select(x => x.Id);
     }
 
     public async Task<VideoClip> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -192,10 +279,14 @@ public sealed class MusicVideoService(
         var version = videoSync.Version;
         var videos = await db.MusicVideos.CountAsync(v => v.MissingSince == null, cancellationToken);
         var linked = await db.MusicVideos.CountAsync(v => v.MissingSince == null && v.RecordingId != null, cancellationToken);
+        // Synced is only what plays its song: a video listened to without a match is neither that nor waiting.
         var aligned = await db.MusicVideos.CountAsync(v => v.MissingSince == null && v.RecordingId != null
-            && (v.ManualSyncOffsetMs != null || db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version)), cancellationToken);
+            && (v.ManualSyncOffsetMs != null || db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version
+                && a.State == VideoAlignmentState.Aligned)), cancellationToken);
+        var waiting = await db.MusicVideos.CountAsync(v => v.MissingSince == null && v.RecordingId != null && v.ManualSyncOffsetMs == null
+            && !db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version), cancellationToken);
         return new VideoSettingsInfo(config.DefaultAudio, config.CacheMaxBytes, config.CacheMaxAgeDays, config.PrepareLibraryIds, config.PrepareHeights,
-            config.PrepareWhenPlayed, store.Cache.Usage().Bytes, store.PreparedBytes(), videos, linked, aligned, linked - aligned, videoSync.Available);
+            config.PrepareWhenPlayed, store.Cache.Usage().Bytes, store.PreparedBytes(), videos, linked, aligned, waiting, videoSync.Available);
     }
 
     public async Task<VideoSettingsInfo> SetSettingsAsync(VideoSettingsInput input, CancellationToken cancellationToken)

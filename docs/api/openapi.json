@@ -13229,6 +13229,13 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "sync",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -13238,6 +13245,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VideoClipPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/videos/sync-overview": {
+      "get": {
+        "tags": [
+          "Music videos"
+        ],
+        "summary": "How the sync of the music videos the user sees is going: whether an extension syncs them (ULTIMATE inSYNC), how far it got, and how many are in each state.",
+        "operationId": "MusicVideoSyncOverview",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoSyncOverview"
                 }
               }
             }
@@ -34694,6 +34732,96 @@
           "MANUAL",
           null
         ]
+      },
+      "VideoSyncOverview": {
+        "required": [
+          "available",
+          "extensionName",
+          "failing",
+          "paused",
+          "total",
+          "synced",
+          "manual",
+          "syncing",
+          "unsynced",
+          "notSyncable",
+          "progress"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "extensionName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failing": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "synced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "manual": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "syncing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unsynced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notSyncable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "progress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
       },
       "VideoVersion": {
         "required": [

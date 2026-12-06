@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BrnDialogContent } from '@spartan-ng/brain/dialog';
@@ -14,10 +14,16 @@ import { ApiError } from '../../core/api/rest';
 import { AuthService } from '../../core/auth/auth.service';
 import { Gql } from '../../core/graphql/gql.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n';
-import type { VideoClipFieldsFragment as Video } from '../../graphql/generated/graphql';
+import type {
+  VideoClipFieldsFragment as Video,
+  VideoSyncFilter,
+} from '../../graphql/generated/graphql';
 import { MusicVideosQuery } from '../../graphql/operations';
 import { DurationPipe } from '../../shared/format';
 import { VideoDetail } from './video-detail';
+import { VideoSyncStatus } from './video-sync-status';
+
+const PAGE = 48;
 
 /**
  * Music videos: those the scans found in the libraries (next to their songs, or named after them) and the uploaded
@@ -40,6 +46,7 @@ import { VideoDetail } from './video-detail';
     TranslatePipe,
     DurationPipe,
     VideoDetail,
+    VideoSyncStatus,
   ],
   template: `
     <header class="mb-6">
@@ -51,6 +58,12 @@ import { VideoDetail } from './video-detail';
         }
       </p>
     </header>
+
+    <app-video-sync-status
+      (pick)="show($event)"
+      (availability)="autoSync.set($event)"
+      (moved)="syncMoved()"
+    />
 
     <form class="mb-4 flex flex-wrap gap-2" data-tour="videos-filters" (ngSubmit)="reload()">
       <input
@@ -64,6 +77,16 @@ import { VideoDetail } from './video-detail';
         <option value="">{{ 'videos.filters.all' | t }}</option>
         <option value="true">{{ 'videos.filters.linked' | t }}</option>
         <option value="false">{{ 'videos.filters.unlinked' | t }}</option>
+      </select>
+      <select hlmNativeSelect name="sync" [(ngModel)]="sync" (ngModelChange)="reload()">
+        <option value="">{{ 'videos.filters.anySync' | t }}</option>
+        <option value="SYNCED">{{ 'videos.filters.SYNCED' | t }}</option>
+        @if (autoSync()) {
+          <option value="SYNCING">{{ 'videos.filters.SYNCING' | t }}</option>
+        } @else {
+          <option value="UNSYNCED">{{ 'videos.filters.UNSYNCED' | t }}</option>
+        }
+        <option value="NOT_SYNCABLE">{{ 'videos.filters.NOT_SYNCABLE' | t }}</option>
       </select>
       <select hlmNativeSelect name="live" [(ngModel)]="live" (ngModelChange)="reload()">
         <option value="">{{ 'videos.filters.anyPerformance' | t }}</option>
@@ -126,8 +149,10 @@ import { VideoDetail } from './video-detail';
         } @empty {
           <section hlmCard class="sm:col-span-2 xl:col-span-3">
             <div hlmCardHeader>
-              <h2 hlmCardTitle>{{ 'videos.none' | t }}</h2>
-              <p hlmCardDescription>{{ 'videos.noneHelp' | t }}</p>
+              <h2 hlmCardTitle>{{ (filtered() ? 'videos.noneFiltered' : 'videos.none') | t }}</h2>
+              @if (!filtered()) {
+                <p hlmCardDescription>{{ 'videos.noneHelp' | t }}</p>
+              }
             </div>
           </section>
         }
@@ -155,7 +180,7 @@ import { VideoDetail } from './video-detail';
           <app-video-detail
             [videoId]="video.id"
             (changed)="updated($event)"
-            (deleted)="selected.set(null); reload()"
+            (deleted)="selected.set(null); reload(); status()?.refresh()"
           />
         }
       </hlm-dialog-content>
@@ -171,7 +196,10 @@ export class VideosPage implements OnInit {
   protected readonly total = signal(0);
   protected readonly next = signal<string | null>(null);
   protected readonly selected = signal<Video | null>(null);
+  protected readonly autoSync = signal(false);
+  protected readonly status = viewChild(VideoSyncStatus);
   protected search = '';
+  protected sync: VideoSyncFilter | '' = '';
   protected linked = '';
   protected live = '';
 
@@ -187,6 +215,21 @@ export class VideosPage implements OnInit {
   protected updated(video: Video): void {
     this.videos.update((list) => list?.map((v) => (v.id === video.id ? video : v)) ?? null);
     if (this.selected()?.id === video.id) this.selected.set(video);
+    void this.status()?.refresh();
+  }
+
+  protected show(sync: VideoSyncFilter): void {
+    this.sync = sync;
+    void this.reload();
+  }
+
+  /** Videos changed state: the list says so, unless that would lose the pages asked for with "more". */
+  protected syncMoved(): void {
+    if ((this.videos()?.length ?? 0) <= PAGE) void this.reload();
+  }
+
+  protected filtered(): boolean {
+    return !!(this.search.trim() || this.linked || this.live || this.sync);
   }
 
   protected async reload(): Promise<void> {
@@ -205,8 +248,9 @@ export class VideosPage implements OnInit {
             search: this.search.trim() || null,
             linked: this.linked === '' ? null : this.linked === 'true',
             live: this.live === '' ? null : this.live === 'true',
+            sync: this.sync || null,
             after,
-            first: 48,
+            first: PAGE,
           },
         })
       ).musicVideos;

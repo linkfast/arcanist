@@ -22,6 +22,12 @@ public sealed partial class Query
     public static Task<MusicVideoLyrics> MusicVideoLyrics([Id] Guid id, [FromServices] VideoLyricsService lyrics, CancellationToken cancellationToken) =>
         lyrics.GetAsync(id, cancellationToken);
 
+    [Name("musicVideoSyncOverview")]
+    [Description("How the sync of the music videos the user sees is going, in all libraries or one: whether an extension syncs them by itself (ULTIMATE inSYNC), how far it got, and how many are synced, waiting, left to sync by hand or cannot be synced. The sync filter of musicVideos lists each group.")]
+    public static Task<VideoSyncOverview> MusicVideoSyncOverview([Id] Guid? libraryId, [FromServices] MusicVideoService videos,
+        CancellationToken cancellationToken) =>
+        videos.SyncOverviewAsync(libraryId, cancellationToken);
+
     [Name("videoSettings")]
     [Description("How the server handles music videos: whose audio plays by default, the cache of versions made when played, what is prepared ahead of time for adaptive streaming, and how many videos are linked and aligned. Requires MANAGE_SETTINGS.")]
     public static Task<VideoSettingsInfo> VideoSettings([FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>

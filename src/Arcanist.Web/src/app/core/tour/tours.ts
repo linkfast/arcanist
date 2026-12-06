@@ -161,11 +161,19 @@ export const TOURS: Record<string, Tour> = {
         },
       },
       {
+        target: '[data-tour="videos-sync"]',
+        title: { es: 'ULTIMATE inSYNC', en: 'ULTIMATE inSYNC' },
+        body: {
+          es: 'Cuánto va de la sincronización automática (la da una extensión) y qué videoclips están sincronizados, en ello o no se pueden. Sin ella, se sincronizan a mano.',
+          en: 'How far automatic sync has got (an extension provides it) and which videos are synced, on their way or cannot be. Without it, they are synced by hand.',
+        },
+      },
+      {
         target: '[data-tour="videos-filters"]',
         title: { es: 'Busca y filtra', en: 'Search and filter' },
         body: {
-          es: 'Por título o artista, por si están enlazados a una canción y por si son en vivo o de estudio.',
-          en: 'By title or artist, by whether they are linked to a song, and by live or studio.',
+          es: 'Por título o artista, por si están enlazados a una canción, por su sincronía y por si son en vivo o de estudio.',
+          en: 'By title or artist, by whether they are linked to a song, by their sync, and by live or studio.',
         },
       },
       {

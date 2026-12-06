@@ -24,10 +24,15 @@ public static class VideoEndpoints
     {
         var videos = rest.MapGroup("/videos").WithTags("Music videos");
 
-        videos.MapGet("", (Guid? libraryId, string? search, bool? linked, bool? live, Guid? trackId, string? after, int? first, MusicVideoService service,
-                CancellationToken ct) => service.ListAsync(new MusicVideosInput(libraryId, search, linked, live, trackId, after, first), ct))
+        videos.MapGet("", (Guid? libraryId, string? search, bool? linked, bool? live, Guid? trackId, string? after, int? first, string? sync,
+                MusicVideoService service, CancellationToken ct) =>
+                service.ListAsync(new MusicVideosInput(libraryId, search, linked, live, trackId, after, first, ParseSync(sync)), ct))
             .WithName("MusicVideos")
             .WithSummary("The music videos in libraries the user can access, by title, with optional filters. Each says whether it plays with its song's audio and how to play it.");
+
+        videos.MapGet("/sync-overview", (Guid? libraryId, MusicVideoService service, CancellationToken ct) => service.SyncOverviewAsync(libraryId, ct))
+            .WithName("MusicVideoSyncOverview")
+            .WithSummary("How the sync of the music videos the user sees is going: whether an extension syncs them (ULTIMATE inSYNC), how far it got, and how many are in each state.");
 
         videos.MapGet("/{id:guid}", (Guid id, MusicVideoService service, CancellationToken ct) => service.GetAsync(id, ct))
             .WithName("MusicVideo")
@@ -133,6 +138,12 @@ public static class VideoEndpoints
         await MediaEndpoints.AuthenticateStreamTokenAsync(context, cancellationToken);
         return await service.StreamAsync(context, id, audio, maxHeight, maxBitRate, rendition, t, codecs, cancellationToken);
     }
+
+    // Query binding of enums is case-sensitive; the API spells them in upper case (NOT_SYNCABLE).
+    private static VideoSyncFilter? ParseSync(string? sync) =>
+        string.IsNullOrEmpty(sync) ? null
+        : Enum.TryParse<VideoSyncFilter>(sync.Replace("_", ""), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) ? parsed
+        : throw ArcanistException.Field("sync", ErrorCodes.InvalidFormat);
 
     private static async Task<IResult> HlsAsync(Guid id, string path, string? audio, HttpContext context, VideoStreamService service, CancellationToken cancellationToken)
     {

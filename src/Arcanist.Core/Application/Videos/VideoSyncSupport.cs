@@ -14,6 +14,11 @@ public sealed class VideoSyncSupport(ExtensionHost extensions, IServiceProvider 
 
     public bool Available => Provider is not null;
 
+    /// <summary>
+    /// An active extension's provider that cannot work here (version 0: its engine did not load), null otherwise.
+    /// </summary>
+    public IVideoSyncProvider? Broken => extensions.Active<IVideoSyncProvider>(services) is { Version: <= 0 } provider ? provider : null;
+
     /// <summary>The version alignments are kept under; 0 without a provider, which matches none.</summary>
     public int Version => Provider?.Version ?? 0;
 }

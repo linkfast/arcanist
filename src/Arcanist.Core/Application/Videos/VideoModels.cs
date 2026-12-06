@@ -122,7 +122,37 @@ public sealed record VideoClipPage(IReadOnlyList<VideoClip> Items, string? NextC
 /// <param name="Linked">True: only those linked to a song; false: only those that are not.</param>
 /// <param name="Live">True: only live performances; false: only the others.</param>
 /// <param name="TrackId">Only those of this track's song.</param>
-public sealed record MusicVideosInput(Guid? LibraryId, string? Search, bool? Linked, bool? Live, Guid? TrackId, string? After, int? First);
+public sealed record MusicVideosInput(Guid? LibraryId, string? Search, bool? Linked, bool? Live, Guid? TrackId, string? After, int? First,
+    VideoSyncFilter? Sync = null);
+
+/// <summary>Where a music video stands in being synced with its song. Every video is in exactly one. Part of the API contract.</summary>
+public enum VideoSyncFilter
+{
+    /// <summary>Plays with its song's audio, synced by an extension or by hand.</summary>
+    Synced,
+    /// <summary>Waiting for the extension that syncs videos.</summary>
+    Syncing,
+    /// <summary>It could be synced, but nothing does it by itself on this server: a person can, by hand.</summary>
+    Unsynced,
+    /// <summary>
+    /// The automatic sync cannot do it: no song in the libraries, another performance, or it could not be read.
+    /// With a song, a person may still sync it by hand.
+    /// </summary>
+    NotSyncable,
+}
+
+/// <summary>How the sync of the music videos a user sees is going.</summary>
+/// <param name="Available">An extension is there to sync videos by itself (ULTIMATE inSYNC).</param>
+/// <param name="ExtensionName">The extension that does it, if an installed one.</param>
+/// <param name="Failing">The extension is on but its engine cannot load on this machine, so nothing syncs by itself.</param>
+/// <param name="Paused">The audio analysis is switched off, so nothing syncs by itself.</param>
+/// <param name="Manual">Of the synced ones, those a person synced by hand.</param>
+/// <param name="Progress">
+/// How much of the automatic sync is done, 0–1: the videos it has already listened to (synced or not) out of those and
+/// the waiting ones. Null without the extension, or with nothing for it to do.
+/// </param>
+public sealed record VideoSyncOverview(bool Available, string? ExtensionName, bool Failing, bool Paused, int Total, int Synced, int Manual, int Syncing,
+    int Unsynced, int NotSyncable, double? Progress);
 
 /// <summary>The server's music video settings (see <see cref="VideoConfig"/>).</summary>
 public sealed record VideoSettingsInput(

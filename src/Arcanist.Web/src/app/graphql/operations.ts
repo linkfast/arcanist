@@ -3924,6 +3924,24 @@ export const MusicVideosQuery = graphql(`
   }
 `);
 
+export const MusicVideoSyncOverviewQuery = graphql(`
+  query MusicVideoSyncOverview($libraryId: ID) {
+    musicVideoSyncOverview(libraryId: $libraryId) {
+      available
+      extensionName
+      failing
+      paused
+      total
+      synced
+      manual
+      syncing
+      unsynced
+      notSyncable
+      progress
+    }
+  }
+`);
+
 export const MusicVideoLyricsQuery = graphql(`
   query MusicVideoLyrics($id: ID!) {
     musicVideoLyrics(id: $id) {

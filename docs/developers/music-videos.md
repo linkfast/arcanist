@@ -41,7 +41,14 @@ it again (`realignMusicVideo`; `video_sync_unavailable` without an extension, an
 
 - `Track.videos`: the videos of a track's song (also those linked to another track of the same recording).
 - `musicVideos(input: { libraryId, search, linked, live, trackId, after, first })` /
-  `GET /rest/v1/videos`: every video the user can see, by title, with keyset pagination.
+  `GET /rest/v1/videos`: every video the user can see, by title, with keyset pagination. `sync` filters by how its
+  sync goes (every video is in one): `SYNCED` (automatically or by hand), `SYNCING` (waiting for the extension),
+  `UNSYNCED` (could be, but there is no extension: sync it by hand) and `NOT_SYNCABLE` (no song, another performance,
+  or in a source this server does not analyse).
+- `musicVideoSyncOverview(libraryId)` / `GET /rest/v1/videos/sync-overview`: the counts of those groups (`manual` of
+  the synced ones), `progress` of the automatic sync (0–1, null without an extension or with nothing to do),
+  `available`, `extensionName`, `paused` (audio analysis off) and `failing` (the extension is on but its engine cannot
+  load on this machine).
 - `musicVideo(id)` / `GET /rest/v1/videos/{id}`: one, with its `segments`.
 
 A `VideoClip` has its `title` and `artist`, `durationMs`, `width` and `height`, `isLive`, `artworkId` (a frame of the

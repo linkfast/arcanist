@@ -114,6 +114,12 @@ public sealed class ExtensionHost
         return Find(extension.Id) is { Status: ExtensionStatus.Running } && IsEnabled(extension.Id);
     }
 
+    /// <summary>The name of the installed extension that registered a service; null for the server's own.</summary>
+    public string? NameOf(object service) =>
+        AssemblyLoadContext.GetLoadContext(service.GetType().Assembly) is ExtensionLoadContext extension
+            ? Find(extension.Id)?.Manifest.Name
+            : null;
+
     /// <summary>The service of type <typeparamref name="T"/> while it may be used (<see cref="IsActive"/>), or null.</summary>
     public T? Active<T>(IServiceProvider services) where T : class =>
         services.GetService<T>() is { } service && IsActive(service) ? service : null;

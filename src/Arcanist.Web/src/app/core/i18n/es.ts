@@ -4001,6 +4001,7 @@ export const es: Dictionary = {
     none: 'No hay videoclips',
     noneHelp:
       'Pon archivos de video (MP4, MKV, WebM, MOV) en una biblioteca, junto a su canción y con el mismo nombre, o con «Artista - Título» en su nombre.',
+    noneFiltered: 'Ningún videoclip con esos filtros',
     more: 'Ver más',
     unknownArtist: 'Artista desconocido',
     song: {
@@ -4045,14 +4046,42 @@ export const es: Dictionary = {
       anyPerformance: 'Cualquier versión',
       live: 'En vivo',
       studio: 'De estudio',
+      anySync: 'Cualquier sincronía',
+      SYNCED: 'Sincronizados',
+      SYNCING: 'Sincronizando',
+      UNSYNCED: 'Por sincronizar a mano',
+      NOT_SYNCABLE: 'No se pueden sincronizar',
     },
     audio: {
       label: 'Audio:',
       TRACK: 'Canción + video',
       VIDEO: 'Audio del video',
     },
+    insync: {
+      by: 'Sincronización automática de los videoclips con sus canciones, gracias a la extensión {name}.',
+      on: 'El servidor sincroniza los videoclips con sus canciones.',
+      missing:
+        'La sincronización automática no está disponible: la da la extensión Ultimate Cloud Plus (sin plan de pago), que no está instalada o activa.',
+      failing:
+        'La extensión {name} está activa, pero no puede cargar su motor de sincronía en esta máquina: los registros del servidor dicen la plataforma.',
+      progress: 'Sincronización automática: {percent} % completada',
+      paused: 'En pausa: el análisis de audio está desactivado.',
+      byHand:
+        'Sincronízalos a mano: abre un videoclip, pulsa «Sincronizar a mano» e indica dónde empieza la canción.',
+      askManager: 'Quien gestiona las bibliotecas puede sincronizarlos a mano.',
+      count: {
+        SYNCED: 'Sincronizados: {count}',
+        SYNCING: 'Sincronizando: {count}',
+        UNSYNCED: 'Por sincronizar a mano: {count}',
+        NOT_SYNCABLE: 'No se pueden sincronizar: {count}',
+      },
+      manual: '{count} a mano',
+      install: 'Instalar Ultimate Cloud Plus',
+      notSyncableHelp:
+        'No se pueden sincronizar los que no tienen canción (enlázalos), los que suenan otra versión (puedes probar a mano) y los de fuentes que no se pueden analizar.',
+    },
     sync: {
-      READY: 'Sincronizado',
+      READY: 'ULTIMATE inSYNC',
       MANUAL: 'Sincronizado manualmente',
       NO_MATCH: 'Otra versión',
       PENDING: 'Sincronizando',
@@ -4060,7 +4089,7 @@ export const es: Dictionary = {
     },
     notice: {
       noExtension:
-        'Este videoclip no está sincronizado: la extensión que los sincroniza (Ultimate Cloud Plus) no está instalada o activa en el servidor.',
+        'Este videoclip no está sincronizado: la extensión que los sincroniza (Ultimate Cloud Plus) no está instalada o activa en el servidor. Se puede sincronizar a mano.',
       NO_MATCH: 'Este videoclip no está sincronizado: suena otra versión de la canción.',
       PENDING: 'Este videoclip aún no está sincronizado: se está en ello.',
       UNAVAILABLE: 'Este videoclip no está sincronizado.',

@@ -3683,6 +3683,8 @@ export const en: Dictionary = {
       'The song only exists as part of a file split by a CUE sheet, which cannot be uploaded on its own.',
     cloud_sync_failed: 'The sync stopped because of an unexpected error. Check the server log.',
     s3_unavailable: 'Libraries in S3 need the Cloud plan.',
+    video_not_syncable: 'This music video has no song on this server to sync it with.',
+    video_sync_unavailable: 'No extension that syncs music videos is installed.',
     cloud_plus_required:
       'This needs the Ultimate Cloud Plus extension (in Extensions > Marketplace).',
     s3_only_library: 'An S3 library can never be the only one: create another library first.',
@@ -3941,7 +3943,7 @@ export const en: Dictionary = {
     settingsLink: 'Music video settings',
     title: 'Music videos',
     subtitle:
-      "The libraries' music videos: next to their song, named after it, or uploaded. With their song linked, they play its audio from the library where it matches.",
+      "The libraries' music videos: next to their song, named after it, or uploaded. Synced with their song (by ULTIMATE inSYNC, from the Ultimate Cloud Plus extension, or by hand), they play its audio from the library.",
     search: 'Search by title or artist',
     find: 'Search',
     count: '{count} music videos',
@@ -3952,7 +3954,7 @@ export const en: Dictionary = {
     unknownArtist: 'Unknown artist',
     song: {
       label: 'Song',
-      none: 'Not linked to a song yet: link it below to play it with the song’s audio.',
+      none: 'Not linked to a song yet: link it below to be able to sync it with the song’s audio.',
       file: 'The file says',
     },
     liveBadge: 'Live',
@@ -4000,9 +4002,26 @@ export const en: Dictionary = {
     },
     sync: {
       READY: 'Synced',
+      MANUAL: 'Synced manually',
       NO_MATCH: 'Another performance',
       PENDING: 'Syncing',
       UNAVAILABLE: 'Not synced',
+    },
+    notice: {
+      noExtension:
+        'This music video is not synced: the extension that syncs them (Ultimate Cloud Plus) is not installed or active on the server.',
+      NO_MATCH: 'This music video is not synced: it plays another performance of the song.',
+      PENDING: 'This music video is not synced yet: it is being worked on.',
+      UNAVAILABLE: 'This music video is not synced.',
+    },
+    manual: {
+      title: 'Sync by hand',
+      help: 'Say at which second of the video the song starts, and check it here. A negative number means the video starts with the song already under way. It wins over the automatic sync.',
+      offset: 'The song starts at (s)',
+      here: 'Use the video’s current position',
+      save: 'Save',
+      remove: 'Remove the manual sync',
+      removed: 'Manual sync removed',
     },
     link: {
       label: 'Song',
@@ -4024,10 +4043,10 @@ export const en: Dictionary = {
       counts: '{videos} music videos, {linked} with a song, {aligned} synced, {pending} to sync.',
       countsNoSync: '{videos} music videos, {linked} with a song.',
       needsSync:
-        'Syncing music videos with their songs (ULTIMATE Sync) needs the Ultimate Cloud Plus extension, with no paid plan. Without it they play their own audio.',
+        'Automatic sync of music videos with their songs (ULTIMATE inSYNC) needs the Ultimate Cloud Plus extension, with no paid plan. Without it they play their own audio, except those you sync by hand in Music videos.',
       defaultAudio: 'Default audio',
       defaultAudioHelp:
-        "“Song + video” plays the library's audio where the video plays the song and keeps the video's own in dialogue, intros and scenes. Each user can choose otherwise in My account, and players can switch it live.",
+        "“Song + video” plays, in synced videos, the library's audio where the video plays the song and keeps the video's own in dialogue, intros and scenes. Each user can choose otherwise in My account, and players can switch it live.",
       cache: 'Cache of versions',
       usage: 'Cache: {cache}. Prepared: {prepared}.',
       prepare: 'Prepared versions (HLS)',

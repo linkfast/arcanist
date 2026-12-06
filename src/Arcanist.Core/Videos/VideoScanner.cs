@@ -144,6 +144,9 @@ public sealed class VideoScanner(
 
         video.Size = entry.Size;
         video.ModifiedAt = entry.ModifiedAt;
+        // Another file: where its song starts is no longer what a person said.
+        if (video.ContentHash != hash)
+            video.ManualSyncOffsetMs = null;
         video.ContentHash = hash;
         video.Title = Cut(parsed.Title);
         video.NormalizedTitle = Cut(TextNormalizer.Normalize(parsed.Title));

@@ -11,6 +11,8 @@ public sealed record LinkMusicVideoInput(Guid? TrackId);
 
 public sealed record SetMusicVideoLiveInput(bool Live);
 
+public sealed record SetMusicVideoSyncOffsetInput(int? OffsetMs);
+
 /// <summary>Whose audio plays with music videos for the user; null follows the server's default.</summary>
 public sealed record SetMyVideoSettingsInput(VideoAudioMode? Audio);
 
@@ -49,9 +51,13 @@ public static class VideoEndpoints
             .WithName("SetMusicVideoLive")
             .WithSummary("Marks a music video as a live performance or not. Requires MANAGE_LIBRARIES or EDIT_METADATA.");
 
+        videos.MapPut("/{id:guid}/sync-offset", (Guid id, SetMusicVideoSyncOffsetInput input, MusicVideoService service, CancellationToken ct) =>
+                service.SetSyncOffsetAsync(id, input.OffsetMs, ct))
+            .WithName("SetMusicVideoSyncOffset")
+            .WithSummary("Syncs a music video with its song by hand (offsetMs: where the song starts in the video), or with null goes back to the automatic sync. Requires MANAGE_LIBRARIES or EDIT_METADATA.");
         videos.MapPost("/{id:guid}/realign", (Guid id, MusicVideoService service, CancellationToken ct) => service.RealignAsync(id, ct))
             .WithName("RealignMusicVideo")
-            .WithSummary("Forgets a music video's alignment and aligns it again first of all. Requires MANAGE_LIBRARIES or EDIT_METADATA.");
+            .WithSummary("Forgets a music video's alignment and aligns it again first of all; needs an extension that can align. Requires MANAGE_LIBRARIES or EDIT_METADATA.");
 
         videos.MapDelete("/{id:guid}", async (Guid id, MusicVideoService service, CancellationToken ct) =>
             {

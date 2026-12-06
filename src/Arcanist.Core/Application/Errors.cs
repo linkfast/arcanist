@@ -356,6 +356,8 @@ public static class ErrorCodes
     public const string PlaylistIsJam = "playlist_is_jam";
     /// <summary>The Cloud plan's features need the Ultimate Cloud Plus extension (installed, on and running).</summary>
     public const string CloudPlusRequired = "cloud_plus_required";
+    public const string VideoNotSyncable = "video_not_syncable";
+    public const string VideoSyncUnavailable = "video_sync_unavailable";
     /// <summary>An S3 library is never the only library: another kind must exist (and stay).</summary>
     public const string S3OnlyLibrary = "s3_only_library";
 }

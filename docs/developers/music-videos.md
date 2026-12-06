@@ -7,10 +7,14 @@ players: how to find a song's videos, play them, let the user switch audio, and 
 
 `serverInfo.features` lists `MUSIC_VIDEOS` on servers that have them.
 
-**Syncing a video with its song (ULTIMATE Sync) is not part of Arcanist.** An extension provides it, Ultimate Cloud
+**Syncing a video with its song automatically (ULTIMATE inSYNC) is not part of Arcanist.** An extension provides it, Ultimate Cloud
 Plus, with no paid plan needed ([`IVideoSyncProvider`](extensions.md#syncing-music-videos)). Without one, videos are
 scanned, linked and streamed as usual with their own audio, and `sync` is `UNAVAILABLE`. Alignments already made are
 kept and used again when a provider of their version is back. `videoSettings.syncAvailable` says whether there is one.
+
+**Syncing by hand** (`MANUAL_VIDEO_SYNC`) needs no extension: see [Automatic and manual sync](#automatic-and-manual-sync).
+`VIDEO_AUTO_SYNC` is in `serverInfo.features` while an extension that syncs by itself is running; unlike
+`videoSettings`, every user can read it.
 
 **Copies in Ultimate Cloud** (`MY_CLOUD_VIDEO_UPLOADS`, also Ultimate Cloud Plus, with the Cloud plan):
 `uploadVideosToMyCloud` sends chosen videos to the user's own account, and a library that syncs with an account
@@ -29,7 +33,8 @@ uploading can include all its videos (`includeVideos`). Nothing is deleted on ei
 - **Extensions**, such as YouTube Audio, which can find a song's video and bring it.
 
 Managers (MANAGE_LIBRARIES or EDIT_METADATA) can link a video by hand (`linkMusicVideo`), give it back to the automatic
-linking (`unlockMusicVideo`), mark it live (`setMusicVideoLive`), align it again (`realignMusicVideo`) and delete it
+linking (`unlockMusicVideo`), mark it live (`setMusicVideoLive`), sync it by hand (`setMusicVideoSyncOffset`), align
+it again (`realignMusicVideo`; `video_sync_unavailable` without an extension, and nothing is lost) and delete it
 (`deleteMusicVideo`, DELETE_TRACKS).
 
 ## Finding them
@@ -48,10 +53,31 @@ video, served by the artwork endpoint) and `trackId` (its song, when the librari
 
 | `sync` | Meaning |
 | --- | --- |
-| `READY` | Aligned: `trackAudioUrl` plays the song's audio where the video plays it. `coverage` is the share of the video that does. |
+| `READY` | Synced (see `syncMethod`): `trackAudioUrl` plays the song's audio where the video plays it. `coverage` is the share of the video that does. |
 | `NO_MATCH` | Aligned, but another performance: it plays with its own audio. |
 | `PENDING` | Not aligned yet (it happens in the background, a second or two per video): its own audio until then. |
 | `UNAVAILABLE` | No song, nothing to align with (another server's copy, no ffmpeg), or no extension that syncs. |
+
+### Automatic and manual sync
+
+With `sync: READY`, `syncMethod` says who did it:
+
+| `syncMethod` | Meaning | What the player shows |
+| --- | --- | --- |
+| `AUTOMATIC` | An extension aligned it by listening to both. | The ULTIMATE inSYNC mark. |
+| `MANUAL` | A person said where the song starts (`manualOffsetMs`). | “Synced manually”, **never** the inSYNC mark. |
+
+A client must not take `READY` alone as the inSYNC mark.
+
+`setMusicVideoSyncOffset(id, offsetMs)` / `PUT /rest/v1/videos/{id}/sync-offset` `{ "offsetMs": 5000 }`
+(MANAGE_LIBRARIES or EDIT_METADATA): `offsetMs` is the moment of the video where the song starts, negative when the
+video starts that far into the song. At least a second of the song must fall inside the video. The song plays from
+there to the end of either, the video keeps its own audio around it, and it wins over the automatic alignment until
+`offsetMs: null`. It is forgotten when the video's song or file changes. Segments, lyrics, streams and HLS work as with
+an aligned video. A video with no song this server reads answers `video_not_syncable`.
+
+When a video with a song is **not** synced, say so briefly and let the notice go away after a few seconds: with no
+`VIDEO_AUTO_SYNC`, that the server does not have the extension that syncs videos; otherwise, that it is not synced.
 
 The URLs carry a stream token (`st`), so they work in `<video>` elements:
 

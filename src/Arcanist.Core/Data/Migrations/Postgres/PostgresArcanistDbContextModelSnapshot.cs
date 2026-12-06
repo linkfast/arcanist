@@ -1825,6 +1825,9 @@ namespace Arcanist.Core.Data.Migrations.Postgres
                     b.Property<bool>("LiveLocked")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("ManualSyncOffsetMs")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("MissingSince")
                         .HasColumnType("timestamp with time zone");
 

@@ -3881,6 +3881,8 @@ export const VideoClipFields = graphql(`
     linkMethod
     linkLocked
     sync
+    syncMethod
+    manualOffsetMs
     coverage
     audioMode
     streamUrl
@@ -4012,6 +4014,23 @@ export const RealignMusicVideoMutation = graphql(`
   mutation RealignMusicVideo($id: ID!) {
     realignMusicVideo(id: $id) {
       id
+    }
+  }
+`);
+
+export const SetMusicVideoSyncOffsetMutation = graphql(`
+  mutation SetMusicVideoSyncOffset($id: ID!, $offsetMs: Int) {
+    setMusicVideoSyncOffset(id: $id, offsetMs: $offsetMs) {
+      id
+    }
+  }
+`);
+
+export const VideoSongStreamQuery = graphql(`
+  query VideoSongStream($id: ID!) {
+    track(id: $id) {
+      id
+      streamUrl
     }
   }
 `);

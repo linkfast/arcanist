@@ -119,6 +119,8 @@ public sealed class VideoLyricsTimings(IArcanistDbContextFactory databases, Data
         var version = videoSync.Version;
         return db.MusicVideos.AsNoTracking()
             .Where(v => v.MissingSince == null && v.TrackId != null && v.LibrarySource.Kind == LibrarySourceKind.Local)
+            // Synced by hand, its lines follow the song's timing.
+            .Where(v => v.ManualSyncOffsetMs == null)
             .Where(v => db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version && a.State == VideoAlignmentState.NoMatch))
             .Where(v => !db.VideoAlignments.Any(a => a.VideoHash == v.ContentHash && a.AlignerVersion == version && a.State == VideoAlignmentState.Aligned))
             .Where(v => db.Lyrics.Any(l => l.TrackId == v.TrackId && !l.Instrumental && (l.Plain != null || l.Synced != null)));

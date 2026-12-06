@@ -277,6 +277,7 @@ public sealed class VideoPrepareWorker(
             .Select(a => new { a.VideoHash, a.AudioHash })
             .ToListAsync(cancellationToken), cancellationToken);
         var currentMixes = mixes.Select(m => $"a-{VideoStore.AudioKey(VideoAudioMode.Track, m.AudioHash, version)}").ToHashSet();
+        currentMixes.UnionWith(await DbAsync(db => ManualMixesAsync(db, cancellationToken), cancellationToken));
 
         var oldest = time.GetUtcNow().UtcDateTime - TimeSpan.FromDays(config.CacheMaxAgeDays);
         foreach (var hash in store.PreparedVideos().ToList())
@@ -287,14 +288,31 @@ public sealed class VideoPrepareWorker(
                 VideoStore.Discard(root);
                 continue;
             }
-            // Without a provider there is no current version to compare with: the mixes wait for it.
-            foreach (var mix in version == 0 ? [] : Directory.EnumerateDirectories(root, "a-track-*").ToList())
+            foreach (var mix in Directory.EnumerateDirectories(root, "a-track-*").ToList())
             {
-                if (!currentMixes.Contains(Path.GetFileName(mix)))
+                var name = Path.GetFileName(mix);
+                // Without a provider there is no current version to compare with: its mixes wait for it.
+                if (!currentMixes.Contains(name) && (version != 0 || ManualSync.IsManualKey(name)))
                     VideoStore.Discard(mix);
             }
         }
         store.Cache.Purge(TimeSpan.FromDays(config.CacheMaxAgeDays));
+    }
+
+    /// <summary>The audio folders of the mixes made with the manual syncs in effect.</summary>
+    private static async Task<List<string>> ManualMixesAsync(ArcanistDbContext db, CancellationToken cancellationToken)
+    {
+        var videos = await db.MusicVideos.AsNoTracking()
+            .Where(v => v.MissingSince == null && v.ManualSyncOffsetMs != null)
+            .ToListAsync(cancellationToken);
+        var mixes = new List<string>(videos.Count);
+        foreach (var video in videos)
+        {
+            var song = await VideoAudio.SongAsync(db, video.TrackId, video.RecordingId, db.MediaFiles, cancellationToken);
+            if (ManualSync.OffsetFor(video, song) is { } offset)
+                mixes.Add($"a-{ManualSync.AudioKey(song!.ContentHash, offset)}");
+        }
+        return mixes;
     }
 
     private async Task<T> DbAsync<T>(Func<ArcanistDbContext, Task<T>> work, CancellationToken cancellationToken)

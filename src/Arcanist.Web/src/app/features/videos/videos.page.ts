@@ -112,7 +112,7 @@ import { VideoDetail } from './video-detail';
               }
               <div class="flex flex-wrap gap-1">
                 <span hlmBadge [variant]="video.sync === 'READY' ? 'default' : 'secondary'">
-                  {{ 'videos.sync.' + video.sync | t }}
+                  {{ 'videos.sync.' + (video.syncMethod === 'MANUAL' ? 'MANUAL' : video.sync) | t }}
                 </span>
                 @if (video.isLive) {
                   <span hlmBadge variant="outline">{{ 'videos.liveBadge' | t }}</span>

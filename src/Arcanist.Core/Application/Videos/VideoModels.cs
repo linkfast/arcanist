@@ -16,6 +16,15 @@ public enum VideoSync
     Unavailable,
 }
 
+/// <summary>Who synced a music video with its song. Part of the API contract.</summary>
+public enum VideoSyncMethod
+{
+    /// <summary>An extension aligned it by listening to both (ULTIMATE inSYNC): the only one that may wear that mark.</summary>
+    Automatic,
+    /// <summary>A person said where the song starts in the video: players say it was synced by hand.</summary>
+    Manual,
+}
+
 /// <summary>A version of a music video: its size, bit rate and codec, and whether it is ready for adaptive streaming.</summary>
 /// <param name="Name">"native" (the video's own picture) or the height ("720p"); what <c>rendition=</c> takes.</param>
 /// <param name="Prepared">Made ahead of time: in the HLS playlist, and served at once.</param>
@@ -71,6 +80,9 @@ public sealed record VideoClipSong(Guid Id, string Title, string? Artist, Guid A
 /// <param name="HlsUrl">Adaptive streaming (HLS) when some version is prepared: its audio has two renditions, the song's (default per the user's choice) and the video's, to switch while playing.</param>
 /// <param name="Segments">Where its audio and the track's line up; only in <c>musicVideo</c>.</param>
 /// <param name="CanManage">The user can link it, mark it live, align it again or delete it.</param>
+/// <param name="SyncMethod">Who synced it, when <paramref name="Sync"/> is READY; null otherwise.</param>
+/// <param name="ManualOffsetMs">Where a person said the song starts in the video, in milliseconds (negative: the video
+/// starts that far into the song); null without a manual sync.</param>
 /// <param name="Song">The song of <paramref name="TrackId"/>: its title, artists, album and cover (<paramref name="Title"/> and
 /// <paramref name="Artist"/> are what the video's own file says).</param>
 public sealed record VideoClip(
@@ -99,7 +111,9 @@ public sealed record VideoClip(
     IReadOnlyList<VideoSegment>? Segments,
     DateTime AddedAt,
     bool CanManage,
-    VideoClipSong? Song = null);
+    VideoClipSong? Song = null,
+    VideoSyncMethod? SyncMethod = null,
+    int? ManualOffsetMs = null);
 
 /// <summary>A page of music videos.</summary>
 public sealed record VideoClipPage(IReadOnlyList<VideoClip> Items, string? NextCursor, int TotalCount);

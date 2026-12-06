@@ -36,7 +36,8 @@ internal sealed class CatalogCleaner(ArcanistDbContext db, ArtworkStore artworkS
             .ExecuteUpdateAsync(s => s
                 .SetProperty(v => v.RecordingId, (Guid?)null)
                 .SetProperty(v => v.LinkMethod, (Data.Entities.VideoLinkMethod?)null)
-                .SetProperty(v => v.LinkLocked, false), cancellationToken);
+                .SetProperty(v => v.LinkLocked, false)
+                .SetProperty(v => v.ManualSyncOffsetMs, (int?)null), cancellationToken);
         await db.VideoAlignments
             .Where(a => !db.MusicVideos.Any(v => v.ContentHash == a.VideoHash) || !db.MediaFiles.Any(f => f.ContentHash == a.AudioHash))
             .ExecuteDeleteAsync(cancellationToken);

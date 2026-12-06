@@ -50,8 +50,13 @@ public sealed partial class Mutation
     public static Task<VideoClip> SetMusicVideoLive([Id] Guid id, bool live, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
         videos.SetLiveAsync(id, live, cancellationToken);
 
+    [Name("setMusicVideoSyncOffset")]
+    [Description("Syncs a music video with its song by hand: offsetMs is the moment of the video where the song starts (negative when the video starts into the song); players say it was synced by hand. It wins over the automatic sync and needs no extension; null goes back to the automatic one. Requires MANAGE_LIBRARIES or EDIT_METADATA.")]
+    public static Task<VideoClip> SetMusicVideoSyncOffset([Id] Guid id, int? offsetMs, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
+        videos.SetSyncOffsetAsync(id, offsetMs, cancellationToken);
+
     [Name("realignMusicVideo")]
-    [Description("Forgets a music video's alignment and aligns it again first of all. Requires MANAGE_LIBRARIES or EDIT_METADATA.")]
+    [Description("Forgets a music video's alignment and aligns it again first of all; needs an extension that can align. Requires MANAGE_LIBRARIES or EDIT_METADATA.")]
     public static Task<VideoClip> RealignMusicVideo([Id] Guid id, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
         videos.RealignAsync(id, cancellationToken);
 

@@ -271,6 +271,15 @@ public enum ApiFeature
     /// uploads of <c>myUploads</c>), while an extension does it.
     /// </summary>
     MyCloudVideoUploads,
+
+    /// <summary>
+    /// <c>setMusicVideoSyncOffset</c> (<c>PUT /rest/v1/videos/{id}/sync-offset</c>) and <c>VideoClip.syncMethod</c>:
+    /// videos synced by hand, which players tell apart from the automatic sync.
+    /// </summary>
+    ManualVideoSync,
+
+    /// <summary>An extension that syncs music videos with their songs by itself (ULTIMATE inSYNC) is there and running.</summary>
+    VideoAutoSync,
 }
 
 public sealed class ServerInfoService(
@@ -286,7 +295,8 @@ public sealed class ServerInfoService(
     Core.Ai.AiMonitor ai,
     EditionResolver edition,
     Cloud.CloudPlus plus,
-    Catalog.LyricsLanguages lyricsLanguages)
+    Catalog.LyricsLanguages lyricsLanguages,
+    Videos.VideoSyncSupport videoSync)
 {
     public const int ApiVersion = 1;
 
@@ -307,6 +317,7 @@ public sealed class ServerInfoService(
             && (f != ApiFeature.LyricsTranscription || Application.Catalog.LyricsTimingService.StateOf(extensions) == Application.Catalog.LyricsTimingExtension.Running)
             // What Ultimate Cloud Plus provides, while it runs.
             && (f != ApiFeature.MyCloudUploads || plus.Uploads is not null)
+            && (f != ApiFeature.VideoAutoSync || videoSync.Available)
             && (f != ApiFeature.MyCloudVideoUploads || plus.Videos is not null)
             && (f != ApiFeature.WishListCloudSync || plus.Features?.WishListSync == true)
             // What the extension that reads and translates lyrics provides, while it runs.

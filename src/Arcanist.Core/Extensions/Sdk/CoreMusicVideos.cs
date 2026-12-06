@@ -57,7 +57,10 @@ internal sealed class CoreMusicVideos(
             ? null
             : await db.VideoAlignments.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.VideoHash == row.ContentHash && a.AudioHash == song.ContentHash && a.AlignerVersion == version, cancellationToken);
-        var sync = VideoClips.Sync(row, song, alignment, videoSync.Available) switch
+        // A video synced by hand is not an aligner's work: the SDK has no way to say so yet, and passing it as
+        // aligned would put the automatic sync's mark on it.
+        var automatic = ManualSync.OffsetFor(row, song) is null ? VideoClips.Sync(row, song, alignment, videoSync.Available) : VideoSync.Unavailable;
+        var sync = automatic switch
         {
             VideoSync.Ready => LibraryVideoSync.Ready,
             VideoSync.NoMatch => LibraryVideoSync.NoMatch,

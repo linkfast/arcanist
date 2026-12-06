@@ -891,6 +891,8 @@ type VideoClip {
   addedAt: DateTime!
   canManage: Boolean!
   song: VideoClipSong
+  syncMethod: VideoSyncMethod
+  manualOffsetMs: Int
 }
 
 enum VideoLinkMethod {
@@ -939,6 +941,11 @@ type VideoClipSong {
   year: Int
   artworkId: ID
   durationMs: Int!
+}
+
+enum VideoSyncMethod {
+  AUTOMATIC
+  MANUAL
 }
 
 type TrackMatch {
@@ -3439,6 +3446,8 @@ enum ApiFeature {
   LYRICS_TRANSLATION
   TRACK_UPLOADER
   MY_CLOUD_VIDEO_UPLOADS
+  MANUAL_VIDEO_SYNC
+  VIDEO_AUTO_SYNC
 }
 
 type LegalTerms {
@@ -4052,7 +4061,9 @@ type Mutation {
   unlockMusicVideo(id: ID!): VideoClip!
   "Marks a music video as a live performance or not (scans keep it): a live video is only linked to a live track. Requires MANAGE_LIBRARIES or EDIT_METADATA."
   setMusicVideoLive(id: ID!, live: Boolean!): VideoClip!
-  "Forgets a music video's alignment and aligns it again first of all. Requires MANAGE_LIBRARIES or EDIT_METADATA."
+  "Syncs a music video with its song by hand: offsetMs is the moment of the video where the song starts (negative when the video starts into the song); players say it was synced by hand. It wins over the automatic sync and needs no extension; null goes back to the automatic one. Requires MANAGE_LIBRARIES or EDIT_METADATA."
+  setMusicVideoSyncOffset(id: ID!, offsetMs: Int): VideoClip!
+  "Forgets a music video's alignment and aligns it again first of all; needs an extension that can align. Requires MANAGE_LIBRARIES or EDIT_METADATA."
   realignMusicVideo(id: ID!): VideoClip!
   "Moves a music video's file to the trash of its location (purged after 30 days) and removes it from the catalog; its song stays. Requires DELETE_TRACKS and a library the user adds to."
   deleteMusicVideo(id: ID!): Boolean!

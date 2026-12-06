@@ -565,6 +565,109 @@ public sealed class VideoTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, updated.GetProperty("videoObtainedAt").ValueKind);
     }
 
+    [Fact]
+    public async Task A_video_synced_by_hand_plays_its_song_without_any_extension()
+    {
+        await StartAsync(sync: false);
+        var video = Named(await VideosAsync(), "Album/01 Song.mp4");
+        var id = video.GetProperty("id").GetString()!;
+        Assert.Equal(JsonValueKind.Null, video.GetProperty("syncMethod").ValueKind);
+        var features = (await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/server-info", ArcanistFactory.Json, Cancel))
+            .GetProperty("features").EnumerateArray().Select(f => f.GetString()).ToList();
+        Assert.Contains("MANUAL_VIDEO_SYNC", features);
+        Assert.DoesNotContain("VIDEO_AUTO_SYNC", features);
+
+        // The song starts at second 5 of the video (39 s) and runs to its end.
+        var synced = await SetOffsetAsync(id, 5000);
+        Assert.Equal(("READY", "MANUAL", 5000),
+            (synced.GetProperty("sync").GetString(), synced.GetProperty("syncMethod").GetString(), synced.GetProperty("manualOffsetMs").GetInt32()));
+        Assert.True(synced.GetProperty("linkLocked").GetBoolean());
+        Assert.InRange(synced.GetProperty("coverage").GetDouble(), 0.85, 0.89);
+        var segments = synced.GetProperty("segments").EnumerateArray().ToList();
+        Assert.Equal(["VIDEO", "TRACK"], segments.Select(s => s.GetProperty("source").GetString()));
+        Assert.Equal((5000, 0), (segments[1].GetProperty("videoStartMs").GetInt32(), segments[1].GetProperty("trackStartMs").GetInt32()));
+
+        // What plays is the song from there, and the lines follow it.
+        using (var stream = await _admin.GetAsync(synced.GetProperty("trackAudioUrl").GetString(), Cancel))
+        {
+            Assert.Equal("track", stream.Headers.GetValues("X-Arcanist-Video-Audio").Single());
+            var file = Path.Combine(_work, "manual.mp4");
+            await File.WriteAllBytesAsync(file, await stream.Content.ReadAsByteArrayAsync(Cancel), Cancel);
+            Assert.InRange(Correlation(Samples(file), 12, Samples(Path.Combine(_music, "Band", "Album", "01 Song.wav")), 7), 0.9, 1.01);
+        }
+        var lyrics = await _admin.GetFromJsonAsync<JsonElement>($"/rest/v1/videos/{id}/lyrics", ArcanistFactory.Json, Cancel);
+        Assert.Equal("SONG", lyrics.GetProperty("sync").GetString());
+        Assert.Equal(7000, lyrics.GetProperty("lines").EnumerateArray().First(l => l.GetProperty("text").GetString() == "Line one").GetProperty("startMs").GetInt32());
+
+        // Extensions are not told it was aligned: they have no way to say it was by hand.
+        var videos = _factory.Services.GetRequiredService<IMusicVideos>();
+        var details = await videos.DetailsAsync((await videos.VideoAsync(Guid.Parse(id), Cancel))!, Cancel);
+        Assert.Equal((LibraryVideoSync.Unavailable, 0), (details.Sync, details.Segments.Count));
+
+        // Aligning again is the extension's work; without one nothing is touched.
+        var realign = await _admin.PostAsync($"/rest/v1/videos/{id}/realign", null, Cancel);
+        Assert.Equal(HttpStatusCode.Conflict, realign.StatusCode);
+        Assert.Equal("video_sync_unavailable", (await realign.Content.ReadFromJsonAsync<JsonElement>(ArcanistFactory.Json, Cancel)).GetProperty("code").GetString());
+
+        // It must leave the song some of the video; a video with no song has none to place.
+        Assert.Equal(HttpStatusCode.BadRequest, (await OffsetAsync(id, 38_500)).StatusCode);
+        var nothing = Named(await VideosAsync(), "Nobody - Nothing.mp4").GetProperty("id").GetString()!;
+        Assert.Equal(HttpStatusCode.Conflict, (await OffsetAsync(nothing, 0)).StatusCode);
+
+        var cleared = await SetOffsetAsync(id, null);
+        Assert.Equal("UNAVAILABLE", cleared.GetProperty("sync").GetString());
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("manualOffsetMs").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_sync_by_hand_wins_over_the_automatic_one_until_it_is_removed_or_the_song_changes()
+    {
+        await StartAsync();
+        var id = Named(await VideosAsync(), "Album/01 Song.mp4").GetProperty("id").GetString()!;
+        var aligned = await AlignedAsync(id);
+        Assert.Equal("AUTOMATIC", aligned.GetProperty("syncMethod").GetString());
+        var trackId = aligned.GetProperty("trackId").GetString();
+
+        // A negative offset: the video starts 3 s into the song.
+        var manual = await SetOffsetAsync(id, -3000);
+        Assert.Equal("MANUAL", manual.GetProperty("syncMethod").GetString());
+        Assert.Equal(3000, manual.GetProperty("segments")[0].GetProperty("trackStartMs").GetInt32());
+
+        var automatic = await SetOffsetAsync(id, null);
+        Assert.Equal(("READY", "AUTOMATIC"), (automatic.GetProperty("sync").GetString(), automatic.GetProperty("syncMethod").GetString()));
+
+        // Unlinking the song forgets the offset.
+        await SetOffsetAsync(id, 2000);
+        (await _admin.PutAsJsonAsync($"/rest/v1/videos/{id}/link", new { trackId = (string?)null }, ArcanistFactory.Json, Cancel)).EnsureSuccessStatusCode();
+        var relinked = await (await _admin.PutAsJsonAsync($"/rest/v1/videos/{id}/link", new { trackId }, ArcanistFactory.Json, Cancel))
+            .Content.ReadFromJsonAsync<JsonElement>(ArcanistFactory.Json, Cancel);
+        Assert.Equal(JsonValueKind.Null, relinked.GetProperty("manualOffsetMs").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(0, 30_000, 40_000, "T0-30000@0")]
+    [InlineData(5000, 39_000, 40_000, "V0-5000 T5000-39000@0")]
+    [InlineData(-8000, 39_000, 40_000, "T0-32000@8000 V32000-39000")]
+    [InlineData(2000, 60_000, 40_000, "V0-2000 T2000-42000@0 V42000-60000")]
+    // A rest too short to crossfade into stays with the song.
+    [InlineData(0, 40_300, 40_000, "T0-40300@0")]
+    public void A_manual_offset_says_whose_audio_plays_where(int offset, int videoMs, int songMs, string expected)
+    {
+        var segments = Arcanist.Core.Videos.ManualSync.Segments(offset, videoMs, songMs);
+        Assert.Equal(expected, string.Join(' ', segments.Select(s =>
+            s.FromTrack ? $"T{s.VideoStartMs}-{s.VideoEndMs}@{s.TrackStartMs}" : $"V{s.VideoStartMs}-{s.VideoEndMs}")));
+    }
+
+    private Task<HttpResponseMessage> OffsetAsync(string id, int? offsetMs) =>
+        _admin.PutAsJsonAsync($"/rest/v1/videos/{id}/sync-offset", new { offsetMs }, ArcanistFactory.Json, Cancel);
+
+    private async Task<JsonElement> SetOffsetAsync(string id, int? offsetMs)
+    {
+        var response = await OffsetAsync(id, offsetMs);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ArcanistFactory.Json, Cancel);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_factory is not null)

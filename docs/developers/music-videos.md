@@ -43,12 +43,23 @@ it again (`realignMusicVideo`; `video_sync_unavailable` without an extension, an
 - `musicVideos(input: { libraryId, search, linked, live, trackId, after, first })` /
   `GET /rest/v1/videos`: every video the user can see, by title, with keyset pagination. `sync` filters by how its
   sync goes (every video is in one): `SYNCED` (automatically or by hand), `SYNCING` (waiting for the extension),
-  `UNSYNCED` (could be, but there is no extension: sync it by hand) and `NOT_SYNCABLE` (no song, another performance,
-  or in a source this server does not analyse).
+  `PROBLEMS` (the automatic sync could not finish it), `UNSYNCED` (could be, but there is no extension: sync it by
+  hand) and `NOT_SYNCABLE` (no song, another performance, or in a source this server does not analyse).
 - `musicVideoSyncOverview(libraryId)` / `GET /rest/v1/videos/sync-overview`: the counts of those groups (`manual` of
   the synced ones), `progress` of the automatic sync (0–1, null without an extension or with nothing to do),
   `available`, `extensionName`, `paused` (audio analysis off) and `failing` (the extension is on but its engine cannot
-  load on this machine).
+  load on this machine) and `problems`.
+- `musicVideoSyncQueue(libraryId)` / `GET /rest/v1/videos/sync-queue`: the video being synced now (`current`: its
+  `stage`, `PREPARING`, `VIDEO`, `SONG` or `COMPARING`; `progress` 0–1; `startedAt`; `idleSeconds` without advancing)
+  and up to 100 `problems`: `STALLED`, `TIMED_OUT`, `CRASHED`, `UNREADABLE`, `FAILED` or `SKIPPED`, with `attempts`,
+  `failedAt`, `retryAt` (null: it waits to be asked) and, for managers, a technical `message`. There is no
+  subscription: read it every couple of seconds while something is being synced.
+- `retryMusicVideoSync(videoId)` / `POST /rest/v1/videos/sync-retry` (`{ "videoId": null }` retries all) and
+  `skipMusicVideoSync(id)` / `POST /rest/v1/videos/{id}/sync-skip` (the one being synced), both for managers.
+
+Each video is synced in a process of its own, which is killed when it does not advance for 3 minutes or takes more
+than 20: a video that hangs or crashes the engine never stops the server or the others. It is tried again after an
+hour and after six; a third failure waits for a person.
 - `musicVideo(id)` / `GET /rest/v1/videos/{id}`: one, with its `segments`.
 
 A `VideoClip` has its `title` and `artist`, `durationMs`, `width` and `height`, `isLive`, `artworkId` (a frame of the

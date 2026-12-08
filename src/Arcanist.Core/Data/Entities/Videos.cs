@@ -165,3 +165,27 @@ public sealed class VideoAlignmentRequest : Entity
 
     public DateTime RequestedAt { get; set; }
 }
+
+/// <summary>
+/// A video the automatic sync could not finish: why, and when it tries again by itself. Gone once it syncs, the file
+/// changes or someone asks to try again.
+/// </summary>
+public sealed class VideoSyncFailure : Entity
+{
+    public Guid VideoId { get; init; }
+
+    /// <summary>The file it failed with: another one gets a new chance.</summary>
+    public required string VideoHash { get; set; }
+
+    public Application.Videos.VideoSyncProblem Problem { get; set; }
+
+    public string? Message { get; set; }
+
+    /// <summary>Times in a row it has failed.</summary>
+    public int Attempts { get; set; }
+
+    public DateTime FailedAt { get; set; }
+
+    /// <summary>Null when it waits for a person to ask.</summary>
+    public DateTime? RetryAt { get; set; }
+}

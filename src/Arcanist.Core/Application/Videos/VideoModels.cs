@@ -139,7 +139,53 @@ public enum VideoSyncFilter
     /// With a song, a person may still sync it by hand.
     /// </summary>
     NotSyncable,
+    /// <summary>The automatic sync hung, crashed or failed on it (see musicVideoSyncQueue); it can be tried again.</summary>
+    Problems,
 }
+
+/// <summary>What the sync is doing with a video. Part of the API contract.</summary>
+public enum VideoSyncStage
+{
+    /// <summary>Getting the files (a copy of those not on this disk) and starting.</summary>
+    Preparing,
+    /// <summary>Listening to the video's soundtrack.</summary>
+    Video,
+    /// <summary>Listening to the song.</summary>
+    Song,
+    /// <summary>Lining them up.</summary>
+    Comparing,
+}
+
+/// <summary>Why the automatic sync could not finish a video. Part of the API contract.</summary>
+public enum VideoSyncProblem
+{
+    /// <summary>It stopped advancing and was stopped.</summary>
+    Stalled,
+    /// <summary>It took too long and was stopped.</summary>
+    TimedOut,
+    /// <summary>The process that synced it ended unexpectedly.</summary>
+    Crashed,
+    /// <summary>The video or its song could not be read.</summary>
+    Unreadable,
+    /// <summary>The extension failed.</summary>
+    Failed,
+    /// <summary>Someone told the server to leave it.</summary>
+    Skipped,
+}
+
+/// <summary>The video being synced now.</summary>
+/// <param name="Progress">0–1.</param>
+/// <param name="IdleSeconds">Time since it last advanced; a long one is stopped by itself.</param>
+public sealed record VideoSyncJobInfo(Guid VideoId, string Title, string? Artist, VideoSyncStage Stage, double Progress, DateTime StartedAt, int IdleSeconds);
+
+/// <summary>A video the automatic sync could not finish.</summary>
+/// <param name="Message">Technical detail, for who manages the videos.</param>
+/// <param name="RetryAt">When it is tried again by itself; null when it waits for someone to ask.</param>
+public sealed record VideoSyncProblemInfo(Guid VideoId, string Title, string? Artist, VideoSyncProblem Problem, string? Message, int Attempts,
+    DateTime FailedAt, DateTime? RetryAt);
+
+/// <summary>What the automatic sync is doing and what it could not do.</summary>
+public sealed record VideoSyncQueue(VideoSyncJobInfo? Current, IReadOnlyList<VideoSyncProblemInfo> Problems);
 
 /// <summary>How the sync of the music videos a user sees is going.</summary>
 /// <param name="Available">An extension is there to sync videos by itself (ULTIMATE inSYNC).</param>
@@ -152,7 +198,7 @@ public enum VideoSyncFilter
 /// the waiting ones. Null without the extension, or with nothing for it to do.
 /// </param>
 public sealed record VideoSyncOverview(bool Available, string? ExtensionName, bool Failing, bool Paused, int Total, int Synced, int Manual, int Syncing,
-    int Unsynced, int NotSyncable, double? Progress);
+    int Unsynced, int NotSyncable, double? Progress, int Problems);
 
 /// <summary>The server's music video settings (see <see cref="VideoConfig"/>).</summary>
 public sealed record VideoSettingsInput(

@@ -21,7 +21,7 @@ import type {
 import { MusicVideosQuery } from '../../graphql/operations';
 import { DurationPipe } from '../../shared/format';
 import { VideoDetail } from './video-detail';
-import { VideoSyncStatus } from './video-sync-status';
+import { VideoSyncQueueState, VideoSyncStatus } from './video-sync-status';
 
 const PAGE = 48;
 
@@ -63,6 +63,7 @@ const PAGE = 48;
       (pick)="show($event)"
       (availability)="autoSync.set($event)"
       (moved)="syncMoved()"
+      (queueRead)="queue.set($event)"
     />
 
     <form class="mb-4 flex flex-wrap gap-2" data-tour="videos-filters" (ngSubmit)="reload()">
@@ -83,6 +84,7 @@ const PAGE = 48;
         <option value="SYNCED">{{ 'videos.filters.SYNCED' | t }}</option>
         @if (autoSync()) {
           <option value="SYNCING">{{ 'videos.filters.SYNCING' | t }}</option>
+          <option value="PROBLEMS">{{ 'videos.filters.PROBLEMS' | t }}</option>
         } @else {
           <option value="UNSYNCED">{{ 'videos.filters.UNSYNCED' | t }}</option>
         }
@@ -135,7 +137,7 @@ const PAGE = 48;
               }
               <div class="flex flex-wrap gap-1">
                 <span hlmBadge [variant]="video.sync === 'READY' ? 'default' : 'secondary'">
-                  {{ 'videos.sync.' + (video.syncMethod === 'MANUAL' ? 'MANUAL' : video.sync) | t }}
+                  {{ 'videos.sync.' + syncLabel(video) | t }}
                 </span>
                 @if (video.isLive) {
                   <span hlmBadge variant="outline">{{ 'videos.liveBadge' | t }}</span>
@@ -177,6 +179,12 @@ const PAGE = 48;
               {{ video.song?.artist ?? video.artist ?? ('videos.unknownArtist' | t) }}
             </p>
           </hlm-dialog-header>
+          @if (problemOf(video.id); as problem) {
+            <p class="text-sm text-amber-600 dark:text-amber-400">
+              {{ 'videos.insync.problem.' + problem.problem | t }}.
+              {{ 'videos.insync.problemHelp' | t }}
+            </p>
+          }
           <app-video-detail
             [videoId]="video.id"
             (changed)="updated($event)"
@@ -198,6 +206,7 @@ export class VideosPage implements OnInit {
   protected readonly selected = signal<Video | null>(null);
   protected readonly autoSync = signal(false);
   protected readonly status = viewChild(VideoSyncStatus);
+  protected readonly queue = signal<VideoSyncQueueState | null>(null);
   protected search = '';
   protected sync: VideoSyncFilter | '' = '';
   protected linked = '';
@@ -216,6 +225,18 @@ export class VideosPage implements OnInit {
     this.videos.update((list) => list?.map((v) => (v.id === video.id ? video : v)) ?? null);
     if (this.selected()?.id === video.id) this.selected.set(video);
     void this.status()?.refresh();
+  }
+
+  protected problemOf(videoId: string) {
+    return this.queue()?.problems.find((p) => p.videoId === videoId) ?? null;
+  }
+
+  /** What the card says about its sync: what is happening to it now counts more than that it is pending. */
+  protected syncLabel(video: Video): string {
+    if (video.syncMethod === 'MANUAL') return 'MANUAL';
+    if (video.sync !== 'PENDING') return video.sync;
+    if (this.queue()?.current?.videoId === video.id) return 'NOW';
+    return this.problemOf(video.id) ? 'PROBLEM' : video.sync;
   }
 
   protected show(sync: VideoSyncFilter): void {

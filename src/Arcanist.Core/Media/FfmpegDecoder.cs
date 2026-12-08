@@ -41,11 +41,18 @@ public static class FfmpegDecoder
     /// when there is one (an MP4 with its index at the end cannot be read from a pipe), else from
     /// <paramref name="input"/>. Synchronous. Returns why it failed, or null.
     /// </summary>
-    public static string? Align(string ffmpeg, IVideoSyncAligner aligner, VideoSyncSide side, string? localPath, Stream? input, CancellationToken cancellationToken, int? startMs = null, int? endMs = null)
+    public static string? Align(string ffmpeg, IVideoSyncAligner aligner, VideoSyncSide side, string? localPath, Stream? input, CancellationToken cancellationToken, int? startMs = null, int? endMs = null,
+        Action<long>? decodedMs = null)
     {
         if (!aligner.Begin(side, SampleRate, Channels))
             return "the aligner rejected the format";
-        return Decode(ffmpeg, localPath is null ? input : null, samples => aligner.Push(side, samples), cancellationToken, startMs, endMs, localPath);
+        long pushed = 0;
+        return Decode(ffmpeg, localPath is null ? input : null, samples =>
+        {
+            pushed += samples.Length;
+            decodedMs?.Invoke(pushed * 1000 / (SampleRate * Channels));
+            return aligner.Push(side, samples);
+        }, cancellationToken, startMs, endMs, localPath);
     }
 
     /// <summary>
@@ -120,7 +127,10 @@ public static class FfmpegDecoder
             var available = pending + read;
             var whole = available - available % sizeof(float);
             if (!push(MemoryMarshal.Cast<byte, float>(buffer.AsSpan(0, whole))))
+            {
+                process.Kill();
                 return "the analyzer rejected the audio";
+            }
             samples += whole / sizeof(float);
 
             // Keep a partial sample for the next read.

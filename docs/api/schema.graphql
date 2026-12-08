@@ -271,6 +271,8 @@ type Query {
   musicVideoLyrics(id: ID!): MusicVideoLyrics!
   "How the sync of the music videos the user sees is going, in all libraries or one: whether an extension syncs them by itself (ULTIMATE inSYNC), how far it got, and how many are synced, waiting, left to sync by hand or cannot be synced. The sync filter of musicVideos lists each group."
   musicVideoSyncOverview(libraryId: ID): VideoSyncOverview!
+  "What the automatic sync of music videos is doing: the video being synced now, with its stage and progress, and those it could not finish (it hung, crashed, took too long, could not read them or was told to leave them), with when it tries again by itself."
+  musicVideoSyncQueue(libraryId: ID): VideoSyncQueue!
   "How the server handles music videos: whose audio plays by default, the cache of versions made when played, what is prepared ahead of time for adaptive streaming, and how many videos are linked and aligned. Requires MANAGE_SETTINGS."
   videoSettings: VideoSettingsInfo!
   "The user's choice of whose audio plays with music videos (null follows the server's default), and the one in effect."
@@ -3546,6 +3548,7 @@ enum VideoSyncFilter {
   SYNCING
   UNSYNCED
   NOT_SYNCABLE
+  PROBLEMS
 }
 
 type MusicVideoLyrics {
@@ -3583,6 +3586,49 @@ type VideoSyncOverview {
   unsynced: Int!
   notSyncable: Int!
   progress: Float
+  problems: Int!
+}
+
+type VideoSyncQueue {
+  current: VideoSyncJobInfo
+  problems: [VideoSyncProblemInfo!]!
+}
+
+type VideoSyncJobInfo {
+  videoId: ID!
+  title: String!
+  artist: String
+  stage: VideoSyncStage!
+  progress: Float!
+  startedAt: DateTime!
+  idleSeconds: Int!
+}
+
+enum VideoSyncStage {
+  PREPARING
+  VIDEO
+  SONG
+  COMPARING
+}
+
+type VideoSyncProblemInfo {
+  videoId: ID!
+  title: String!
+  artist: String
+  problem: VideoSyncProblem!
+  message: String
+  attempts: Int!
+  failedAt: DateTime!
+  retryAt: DateTime
+}
+
+enum VideoSyncProblem {
+  STALLED
+  TIMED_OUT
+  CRASHED
+  UNREADABLE
+  FAILED
+  SKIPPED
 }
 
 type VideoSettingsInfo {
@@ -4091,6 +4137,10 @@ type Mutation {
   setMusicVideoSyncOffset(id: ID!, offsetMs: Int): VideoClip!
   "Forgets a music video's alignment and aligns it again first of all; needs an extension that can align. Requires MANAGE_LIBRARIES or EDIT_METADATA."
   realignMusicVideo(id: ID!): VideoClip!
+  "Tries again the videos the automatic sync could not finish: one (first in line) or, without videoId, all of them. Returns how many. Requires MANAGE_LIBRARIES or EDIT_METADATA."
+  retryMusicVideoSync(videoId: ID): Int!
+  "Stops syncing the video being synced now; it is left until someone asks to try it again. False when that video is not the one being synced. Requires MANAGE_LIBRARIES or EDIT_METADATA."
+  skipMusicVideoSync(id: ID!): Boolean!
   "Moves a music video's file to the trash of its location (purged after 30 days) and removes it from the catalog; its song stays. Requires DELETE_TRACKS and a library the user adds to."
   deleteMusicVideo(id: ID!): Boolean!
   "Sets how the server handles music videos (heights from 2160, 1440, 1080, 720, 480 and 360). Requires MANAGE_SETTINGS."

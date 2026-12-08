@@ -47,6 +47,10 @@ using Microsoft.AspNetCore.Identity;
 using Serilog;
 using Serilog.Events;
 
+// A music video being synced, in a process of its own so that it can be stopped: see VideoSyncProcess.
+if (args is [Arcanist.Core.Videos.VideoSyncProcess.Argument])
+    Environment.Exit(Arcanist.Core.Videos.VideoSyncProcess.Run());
+
 // The .deb's update service, not the server: see SelfUpdateTool.
 if (args is [SelfUpdateTool.Argument])
     Environment.Exit(SelfUpdateTool.RunAsync().GetAwaiter().GetResult());
@@ -254,6 +258,19 @@ app.UseSerilogRequestLogging(options => options.GetLevel = (context, _, exceptio
     exception is not null || context.Response.StatusCode >= 500 ? LogEventLevel.Error
     : context.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose
     : LogEventLevel.Information);
+// A request its client gave up on (a reload, leaving a page that polls) is not a failure of the server.
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next(context);
+    }
+    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+    {
+        if (!context.Response.HasStarted)
+            context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+    }
+});
 
 app.UseSetupGate();
 app.UseWebSockets();

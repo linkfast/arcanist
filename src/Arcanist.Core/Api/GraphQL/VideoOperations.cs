@@ -28,6 +28,11 @@ public sealed partial class Query
         CancellationToken cancellationToken) =>
         videos.SyncOverviewAsync(libraryId, cancellationToken);
 
+    [Name("musicVideoSyncQueue")]
+    [Description("What the automatic sync of music videos is doing: the video being synced now, with its stage and progress, and those it could not finish (it hung, crashed, took too long, could not read them or was told to leave them), with when it tries again by itself.")]
+    public static Task<VideoSyncQueue> MusicVideoSyncQueue([Id] Guid? libraryId, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
+        videos.SyncQueueAsync(libraryId, cancellationToken);
+
     [Name("videoSettings")]
     [Description("How the server handles music videos: whose audio plays by default, the cache of versions made when played, what is prepared ahead of time for adaptive streaming, and how many videos are linked and aligned. Requires MANAGE_SETTINGS.")]
     public static Task<VideoSettingsInfo> VideoSettings([FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
@@ -65,6 +70,16 @@ public sealed partial class Mutation
     [Description("Forgets a music video's alignment and aligns it again first of all; needs an extension that can align. Requires MANAGE_LIBRARIES or EDIT_METADATA.")]
     public static Task<VideoClip> RealignMusicVideo([Id] Guid id, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
         videos.RealignAsync(id, cancellationToken);
+
+    [Name("retryMusicVideoSync")]
+    [Description("Tries again the videos the automatic sync could not finish: one (first in line) or, without videoId, all of them. Returns how many. Requires MANAGE_LIBRARIES or EDIT_METADATA.")]
+    public static Task<int> RetryMusicVideoSync([Id] Guid? videoId, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
+        videos.RetrySyncAsync(videoId, cancellationToken);
+
+    [Name("skipMusicVideoSync")]
+    [Description("Stops syncing the video being synced now; it is left until someone asks to try it again. False when that video is not the one being synced. Requires MANAGE_LIBRARIES or EDIT_METADATA.")]
+    public static Task<bool> SkipMusicVideoSync([Id] Guid id, [FromServices] MusicVideoService videos, CancellationToken cancellationToken) =>
+        videos.SkipSyncAsync(id, cancellationToken);
 
     [Name("deleteMusicVideo")]
     [Description("Moves a music video's file to the trash of its location (purged after 30 days) and removes it from the catalog; its song stays. Requires DELETE_TRACKS and a library the user adds to.")]

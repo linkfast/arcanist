@@ -20,6 +20,9 @@ public sealed class HelloExtension : IArcanistExtension
     {
         services.AddSingleton(new Greeting($"hello from {context.Id}"));
         services.AddKeyedSingleton<IExtensionAdminPage, HelloAdminPage>(context.Id);
+        // Syncs music videos when asked to, badly if asked to: see HelloVideoSync.
+        if (context.Configuration["VideoSync"] is { Length: > 0 } sync)
+            services.AddSingleton<IVideoSyncProvider>(new HelloVideoSync(sync, context.DataDirectory));
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints, ExtensionContext context)
@@ -91,4 +94,54 @@ public sealed class HelloAdminPage : IExtensionAdminPage
     public Task<AdminPageResult> RunAsync(AdminPageContext context, string action, IReadOnlyDictionary<string, System.Text.Json.JsonElement> values,
         CancellationToken cancellationToken) =>
         action == "break" ? throw new InvalidOperationException("broken on purpose") : Task.FromResult(AdminPageResult.Done(_greeting.ToUpperInvariant()));
+}
+
+/// <summary>
+/// A video sync for the tests, loaded as an installed extension: with <c>hang</c> it never comes back from a video longer
+/// than 38 s, with <c>crash</c> it takes its process down with it. It leaves the id of that process in its data folder.
+/// </summary>
+public sealed class HelloVideoSync(string behavior, string dataDirectory) : IVideoSyncProvider
+{
+    public int Version => 1;
+
+    public IVideoSyncAligner Create() => new Aligner(behavior, dataDirectory);
+
+    private sealed class Aligner(string behavior, string dataDirectory) : IVideoSyncAligner
+    {
+        private long _video;
+        private int _perSecond = 1;
+
+        public VideoSyncStatus Decode(VideoSyncSide side, Stream stream, string? extension, int? startMs, int? endMs) => VideoSyncStatus.Unsupported;
+
+        public bool Begin(VideoSyncSide side, int sampleRate, int channels)
+        {
+            _perSecond = sampleRate * channels;
+            return true;
+        }
+
+        public bool Push(VideoSyncSide side, ReadOnlySpan<float> samples)
+        {
+            if (side == VideoSyncSide.Video)
+                _video += samples.Length;
+            return true;
+        }
+
+        public VideoSyncResult Finish()
+        {
+            var length = (int)(_video * 1000 / _perSecond);
+            if (length > 38_000)
+            {
+                File.WriteAllText(Path.Combine(dataDirectory, "sync.pid"), Environment.ProcessId.ToString());
+                if (behavior == "crash")
+                    Environment.Exit(3);
+                Thread.Sleep(Timeout.Infinite);
+            }
+
+            return new VideoSyncResult($$"""{"matched":false,"coverage":0,"videoGainDb":0,"segments":[{"videoStartMs":0,"videoEndMs":{{length}},"source":"video"}]}""", null);
+        }
+
+        public void Dispose()
+        {
+        }
+    }
 }

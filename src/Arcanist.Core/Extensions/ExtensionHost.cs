@@ -120,6 +120,32 @@ public sealed class ExtensionHost
             ? Find(extension.Id)?.Manifest.Name
             : null;
 
+    /// <summary>
+    /// What another process needs to load the installed extension that registered a service; null for the server's own.
+    /// </summary>
+    internal (string Root, string DataDirectory, Dictionary<string, string?> Configuration)? PackageOf(object service)
+    {
+        if (AssemblyLoadContext.GetLoadContext(service.GetType().Assembly) is not ExtensionLoadContext extension
+            || Find(extension.Id) is not { Root: { } root, Context: { } context })
+            return null;
+        return (root, context.DataDirectory, context.Configuration.AsEnumerable(makePathsRelative: true).ToDictionary(p => p.Key, p => p.Value));
+    }
+
+    /// <summary>
+    /// Loads one installed extension outside the server and returns a service of its own, without starting anything it
+    /// registers: for work that runs in a process apart.
+    /// </summary>
+    internal static T? LoadAlone<T>(string root, string dataDirectory, Dictionary<string, string?> configuration) where T : class
+    {
+        var manifest = PackageArchive.ReadManifest<ExtensionManifest>(root, ManifestFile);
+        var (instance, _) = Instantiate(manifest, root);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        instance.ConfigureServices(services, new ExtensionContext(manifest.Id, dataDirectory,
+            new ConfigurationBuilder().AddInMemoryCollection(configuration).Build(), root));
+        return services.BuildServiceProvider().GetService<T>();
+    }
+
     /// <summary>The service of type <typeparamref name="T"/> while it may be used (<see cref="IsActive"/>), or null.</summary>
     public T? Active<T>(IServiceProvider services) where T : class =>
         services.GetService<T>() is { } service && IsActive(service) ? service : null;

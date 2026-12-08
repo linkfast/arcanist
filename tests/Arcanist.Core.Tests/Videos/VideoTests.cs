@@ -35,7 +35,8 @@ public sealed class VideoTests : IAsyncLifetime
     /// A library with a song (40 s of melody) and, next to it, its video: 5 s of a scene, the song's first 30 s,
     /// 4 s of a scene. Also a video named after the song, a live one of another performance and one of nothing here.
     /// </summary>
-    private async Task StartAsync(Action<IServiceProvider>? beforeSetup = null, bool sync = true, IVideoSyncProvider? provider = null)
+    private async Task StartAsync(Action<IServiceProvider>? beforeSetup = null, bool sync = true, IVideoSyncProvider? provider = null,
+        string? installedSync = null)
     {
         _ffmpeg = TestFfmpeg.Require();
 
@@ -52,7 +53,7 @@ public sealed class VideoTests : IAsyncLifetime
         MakeVideo(Path.Combine(_music, "Videos", "Band - Song (Live).mp4"), [AudioFixtures.Melody(9, 20)]);
         MakeVideo(Path.Combine(_music, "Videos", "Nobody - Nothing.mp4"), [AudioFixtures.Melody(11, 10)]);
 
-        _factory = new ArcanistFactory(new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>
         {
             ["Arcanist:Analysis:Enabled"] = "true",
             ["Arcanist:Ffmpeg:Path"] = _ffmpeg,
@@ -61,8 +62,23 @@ public sealed class VideoTests : IAsyncLifetime
             ["Arcanist:Extensions:dlna:Enabled"] = "true",
             ["Arcanist:Dlna:Port"] = "8484",
             ["Arcanist:Extensions:subsonic:Enabled"] = "true",
-        }, services: provider is not null ? services => services.AddSingleton(provider)
-            : sync ? services => services.AddSingleton<IVideoSyncProvider, FakeVideoSync>() : null);
+        };
+        if (installedSync is not null)
+        {
+            settings["Arcanist:Extensions:hello:Enabled"] = "true";
+            settings["Arcanist:Extensions:hello:VideoSync"] = installedSync;
+        }
+
+        _factory = new ArcanistFactory(settings, services: provider is not null ? services => services.AddSingleton(provider)
+            : sync && installedSync is null ? services => services.AddSingleton<IVideoSyncProvider, FakeVideoSync>() : null);
+        if (installedSync is not null)
+        {
+            var folder = Path.Combine(_factory.DataPath, "extensions", "hello");
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, "arcanist-extension.json"), Hosting.ExtensionTests.Manifest(), Cancel);
+            File.Copy(Hosting.ExtensionTests.Assembly, Path.Combine(folder, "Arcanist.TestExtension.dll"));
+        }
+
         beforeSetup?.Invoke(_factory.Services);
         await _factory.CompleteSetupAsync(new SetupLibrary("Music", [_music]));
         _admin = await _factory.CreateAuthenticatedClientAsync();
@@ -711,10 +727,23 @@ public sealed class VideoTests : IAsyncLifetime
         var other = Named(await VideosAsync(), "Band - Song (Official Video).mp4").GetProperty("id").GetString()!;
         Assert.Equal("READY", (await AlignedAsync(other)).GetProperty("sync").GetString());
 
+        var broken = await ProblemAsync("FAILED");
+        Assert.Equal("The aligner broke.", broken.GetProperty("message").GetString());
+        Assert.Equal(1, broken.GetProperty("attempts").GetInt32());
+        Assert.NotEqual(JsonValueKind.Null, broken.GetProperty("retryAt").ValueKind);
+
         var overview = await OverviewAsync();
-        Assert.Equal((4, 1, 0, 1, 0, 2), Counts(overview));
+        Assert.Equal((4, 1, 0, 0, 0, 2), Counts(overview));
+        Assert.Equal(1, overview.GetProperty("problems").GetInt32());
+        Assert.Equal([broken.GetProperty("videoId").GetString()!], Ids(await VideosAsync("?sync=PROBLEMS")));
         var card = await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/settings", ArcanistFactory.Json, Cancel);
         Assert.Equal((1, 1), (card.GetProperty("aligned").GetInt32(), card.GetProperty("pending").GetInt32()));
+
+        // Asked again, it is tried again.
+        var retried = await _admin.PostAsJsonAsync("/rest/v1/videos/sync-retry", new { videoId = (string?)null }, ArcanistFactory.Json, Cancel);
+        retried.EnsureSuccessStatusCode();
+        Assert.Equal(1, await retried.Content.ReadFromJsonAsync<int>(Cancel));
+        await ProblemAsync("FAILED");
     }
 
     [Fact]
@@ -723,6 +752,92 @@ public sealed class VideoTests : IAsyncLifetime
         await StartAsync(services => services.GetRequiredService<VideoAlignmentWorker>().Limit = TimeSpan.FromSeconds(10), provider: new HangingVideoSync());
         var other = Named(await VideosAsync(), "Band - Song (Official Video).mp4").GetProperty("id").GetString()!;
         Assert.Equal("READY", (await AlignedAsync(other)).GetProperty("sync").GetString());
+        await ProblemAsync("TIMED_OUT");
+    }
+
+    [Fact]
+    public async Task An_installed_aligner_that_hangs_is_killed_with_its_process()
+    {
+        await StartAsync(services => services.GetRequiredService<VideoAlignmentWorker>().Stall = TimeSpan.FromSeconds(15), installedSync: "hang");
+
+        var stalled = await ProblemAsync("STALLED");
+        Assert.NotEqual(Environment.ProcessId, await KilledAsync());
+        Assert.Equal(1, stalled.GetProperty("attempts").GetInt32());
+        // The others were synced by processes of their own.
+        var other = Named(await VideosAsync(), "Band - Song (Official Video).mp4").GetProperty("id").GetString()!;
+        Assert.Equal("NO_MATCH", (await AlignedAsync(other)).GetProperty("sync").GetString());
+    }
+
+    [Fact]
+    public async Task The_video_being_synced_is_shown_and_can_be_skipped()
+    {
+        await StartAsync(installedSync: "hang");
+        var hanging = Named(await VideosAsync(), "Album/01 Song.mp4").GetProperty("id").GetString()!;
+
+        var current = await WaitForAsync(async () =>
+        {
+            var now = (await QueueAsync()).GetProperty("current");
+            return now.ValueKind == JsonValueKind.Object && now.GetProperty("videoId").GetString() == hanging
+                && now.GetProperty("stage").GetString() == "COMPARING" ? now : (JsonElement?)null;
+        });
+        Assert.Equal(0.9, current.GetProperty("progress").GetDouble(), 3);
+
+        var skipped = await _admin.PostAsync($"/rest/v1/videos/{hanging}/sync-skip", null, Cancel);
+        skipped.EnsureSuccessStatusCode();
+        Assert.True(await skipped.Content.ReadFromJsonAsync<bool>(Cancel));
+        var problem = await ProblemAsync("SKIPPED");
+        Assert.Equal(JsonValueKind.Null, problem.GetProperty("retryAt").ValueKind);
+        await KilledAsync();
+    }
+
+    [Fact]
+    public async Task An_installed_aligner_that_crashes_does_not_take_the_server_with_it()
+    {
+        await StartAsync(installedSync: "crash");
+
+        await ProblemAsync("CRASHED");
+        var other = Named(await VideosAsync(), "Band - Song (Official Video).mp4").GetProperty("id").GetString()!;
+        Assert.Equal("NO_MATCH", (await AlignedAsync(other)).GetProperty("sync").GetString());
+    }
+
+    private async Task<JsonElement> QueueAsync() =>
+        await _admin.GetFromJsonAsync<JsonElement>("/rest/v1/videos/sync-queue", ArcanistFactory.Json, Cancel);
+
+    private static async Task<JsonElement> WaitForAsync(Func<Task<JsonElement?>> find)
+    {
+        var started = Stopwatch.StartNew();
+        while (true)
+        {
+            if (await find() is { } found)
+                return found;
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(90), "Timed out waiting.");
+            await Task.Delay(200, Cancel);
+        }
+    }
+
+    /// <summary>The video that could not be synced, once it says why.</summary>
+    private Task<JsonElement> ProblemAsync(string problem) => WaitForAsync(async () =>
+        (await QueueAsync()).GetProperty("problems").EnumerateArray()
+            .Where(p => p.GetProperty("problem").GetString() == problem).Select(p => (JsonElement?)p).FirstOrDefault());
+
+    /// <summary>The process that hung, once it is gone.</summary>
+    private async Task<int> KilledAsync()
+    {
+        var file = Directory.EnumerateFiles(_factory.DataPath, "sync.pid", SearchOption.AllDirectories).Single();
+        var id = int.Parse(await File.ReadAllTextAsync(file, Cancel));
+        await WaitForAsync(() =>
+        {
+            try
+            {
+                using var process = Process.GetProcessById(id);
+                return Task.FromResult(process.HasExited ? (JsonElement?)default(JsonElement) : null);
+            }
+            catch (ArgumentException)
+            {
+                return Task.FromResult<JsonElement?>(default(JsonElement));
+            }
+        });
+        return id;
     }
 
     private async Task<JsonElement> OverviewAsync() =>

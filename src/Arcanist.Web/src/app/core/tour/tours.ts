@@ -164,8 +164,8 @@ export const TOURS: Record<string, Tour> = {
         target: '[data-tour="videos-sync"]',
         title: { es: 'ULTIMATE inSYNC', en: 'ULTIMATE inSYNC' },
         body: {
-          es: 'Cuánto va de la sincronización automática (la da una extensión) y qué videoclips están sincronizados, en ello o no se pueden. Sin ella, se sincronizan a mano.',
-          en: 'How far automatic sync has got (an extension provides it) and which videos are synced, on their way or cannot be. Without it, they are synced by hand.',
+          es: 'Cuánto va de la sincronización automática (la da una extensión), qué video está en ello y los que no se pudieron, para reintentarlos. Sin ella, se sincronizan a mano.',
+          en: 'How far automatic sync has got (an extension provides it), the video it is on and those it could not do, to retry them. Without it, they are synced by hand.',
         },
       },
       {

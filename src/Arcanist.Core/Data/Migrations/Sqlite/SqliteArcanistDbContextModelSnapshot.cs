@@ -3384,6 +3384,45 @@ namespace Arcanist.Core.Data.Migrations.Sqlite
                     b.ToTable("VideoLyricsTimings");
                 });
 
+            modelBuilder.Entity("Arcanist.Core.Data.Entities.VideoSyncFailure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("FailedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Problem")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RetryAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VideoHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("VideoId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VideoId")
+                        .IsUnique();
+
+                    b.ToTable("VideoSyncFailures");
+                });
+
             modelBuilder.Entity("Arcanist.Core.Data.Entities.WishListItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4092,6 +4131,15 @@ namespace Arcanist.Core.Data.Migrations.Sqlite
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Arcanist.Core.Data.Entities.VideoSyncFailure", b =>
+                {
+                    b.HasOne("Arcanist.Core.Data.Entities.MusicVideo", null)
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Arcanist.Core.Data.Entities.WishListItem", b =>

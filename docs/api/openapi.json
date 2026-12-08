@@ -13283,6 +13283,105 @@
         }
       }
     },
+    "/rest/v1/videos/sync-queue": {
+      "get": {
+        "tags": [
+          "Music videos"
+        ],
+        "summary": "The video being synced now, with its progress, and those the automatic sync could not finish.",
+        "operationId": "MusicVideoSyncQueue",
+        "parameters": [
+          {
+            "name": "libraryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoSyncQueue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/videos/sync-retry": {
+      "post": {
+        "tags": [
+          "Music videos"
+        ],
+        "summary": "Tries again the videos the automatic sync could not finish: one, or all without videoId. Requires MANAGE_LIBRARIES or EDIT_METADATA.",
+        "operationId": "RetryMusicVideoSync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryMusicVideoSyncInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "pattern": "^-?(?:0|[1-9]\\d*)$",
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/videos/{id}/sync-skip": {
+      "post": {
+        "tags": [
+          "Music videos"
+        ],
+        "summary": "Stops syncing the video being synced now. Requires MANAGE_LIBRARIES or EDIT_METADATA.",
+        "operationId": "SkipMusicVideoSync",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rest/v1/videos/{id}": {
       "get": {
         "tags": [
@@ -28241,6 +28340,21 @@
           }
         }
       },
+      "RetryMusicVideoSyncInput": {
+        "required": [
+          "videoId"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "S3ConnectionInput": {
         "required": [
           "endpoint",
@@ -34728,6 +34842,56 @@
           "UNAVAILABLE"
         ]
       },
+      "VideoSyncJobInfo": {
+        "required": [
+          "videoId",
+          "title",
+          "artist",
+          "stage",
+          "progress",
+          "startedAt",
+          "idleSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stage": {
+            "$ref": "#/components/schemas/VideoSyncStage"
+          },
+          "progress": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "idleSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "VideoSyncMethod": {
         "enum": [
           "AUTOMATIC",
@@ -34747,7 +34911,8 @@
           "syncing",
           "unsynced",
           "notSyncable",
-          "progress"
+          "progress",
+          "problems"
         ],
         "type": "object",
         "properties": {
@@ -34822,8 +34987,115 @@
               "string"
             ],
             "format": "double"
+          },
+          "problems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
+      },
+      "VideoSyncProblem": {
+        "enum": [
+          "STALLED",
+          "TIMED_OUT",
+          "CRASHED",
+          "UNREADABLE",
+          "FAILED",
+          "SKIPPED"
+        ]
+      },
+      "VideoSyncProblemInfo": {
+        "required": [
+          "videoId",
+          "title",
+          "artist",
+          "problem",
+          "message",
+          "attempts",
+          "failedAt",
+          "retryAt"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "$ref": "#/components/schemas/VideoSyncProblem"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retryAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "VideoSyncQueue": {
+        "required": [
+          "current",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VideoSyncJobInfo"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoSyncProblemInfo"
+            }
+          }
+        }
+      },
+      "VideoSyncStage": {
+        "enum": [
+          "PREPARING",
+          "VIDEO",
+          "SONG",
+          "COMPARING"
+        ]
       },
       "VideoVersion": {
         "required": [

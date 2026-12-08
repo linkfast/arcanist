@@ -38,6 +38,7 @@ public abstract class ArcanistDbContext(DbContextOptions options) : DbContext(op
     public DbSet<MusicVideo> MusicVideos => Set<MusicVideo>();
     public DbSet<VideoAlignment> VideoAlignments => Set<VideoAlignment>();
     public DbSet<VideoAlignmentRequest> VideoAlignmentRequests => Set<VideoAlignmentRequest>();
+    public DbSet<VideoSyncFailure> VideoSyncFailures => Set<VideoSyncFailure>();
     public DbSet<VideoLyricsTiming> VideoLyricsTimings => Set<VideoLyricsTiming>();
     public DbSet<LyricsDraft> LyricsDrafts => Set<LyricsDraft>();
     public DbSet<LyricsReadingCache> LyricsReadings => Set<LyricsReadingCache>();
@@ -782,6 +783,15 @@ public abstract class ArcanistDbContext(DbContextOptions options) : DbContext(op
         });
 
         modelBuilder.Entity<VideoAlignmentRequest>(request => request.HasIndex(r => r.VideoId).IsUnique());
+
+        modelBuilder.Entity<VideoSyncFailure>(failure =>
+        {
+            failure.Property(f => f.VideoHash).HasMaxLength(64);
+            failure.Property(f => f.Problem).HasConversion<string>().HasMaxLength(EnumLength);
+            failure.Property(f => f.Message).HasMaxLength(500);
+            failure.HasIndex(f => f.VideoId).IsUnique();
+            failure.HasOne<MusicVideo>().WithMany().HasForeignKey(f => f.VideoId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<VideoLyricsTiming>(timing =>
         {

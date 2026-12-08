@@ -31,6 +31,8 @@ public sealed class MusicVideoService(
     ExtensionHost extensions,
     SettingsStore serverSettings,
     IOptionsMonitor<AnalysisOptions> analysis,
+    VideoSyncActivity activity,
+    VideoAlignmentWorker worker,
     TimeProvider time)
 {
     public async Task<VideoClipPage> ListAsync(MusicVideosInput input, CancellationToken cancellationToken)
@@ -82,7 +84,9 @@ public sealed class MusicVideoService(
         var total = await videos.CountAsync(cancellationToken);
         var synced = await states.CountAsync(x => x.HasSong && (x.Manual || x.Aligned), cancellationToken);
         var manual = await states.CountAsync(x => x.HasSong && x.Manual, cancellationToken);
-        var waiting = await states.CountAsync(x => x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable, cancellationToken);
+        var pending = states.Where(x => x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable);
+        var problems = provider is null ? 0 : await pending.CountAsync(x => x.Problem, cancellationToken);
+        var waiting = await pending.CountAsync(cancellationToken) - problems;
         // Listened to without a match: done too, as far as the automatic sync goes.
         var unmatched = await states.CountAsync(x => x.HasSong && !x.Manual && !x.Aligned && x.Failed && x.Readable, cancellationToken);
         var syncing = provider is null ? 0 : waiting;
@@ -91,8 +95,71 @@ public sealed class MusicVideoService(
                      || !await serverSettings.GetAsync(SettingKeys.AnalysisEnabled, true, cancellationToken);
         var broken = videoSync.Broken;
         return new VideoSyncOverview(provider is not null, (provider ?? broken) is { } offered ? extensions.NameOf(offered) : null, broken is not null, paused, total, synced, manual,
-            syncing, waiting - syncing, total - synced - waiting,
-            provider is null || done + syncing == 0 ? null : done / (double)(done + syncing));
+            syncing, waiting - syncing, total - synced - waiting - problems,
+            provider is null || done + syncing == 0 ? null : done / (double)(done + syncing), problems);
+    }
+
+    /// <summary>The video being synced now and those that could not be, among the ones the user sees.</summary>
+    public async Task<VideoSyncQueue> SyncQueueAsync(Guid? libraryId, CancellationToken cancellationToken)
+    {
+        var access = guard.Authenticated();
+        var videos = catalog.VisibleVideos(access);
+        if (Libraries.VirtualLibraries.Filter(libraryId) is { } library)
+        {
+            if (!access.CanAccessLibrary(library))
+                throw new ArcanistException.NotFound();
+            videos = videos.Where(v => v.LibrarySource.LibraryId == library);
+        }
+
+        VideoSyncJobInfo? current = null;
+        if (activity.Current is { } now
+            && await videos.Where(v => v.Id == now.VideoId).Select(v => new { v.Title, v.Artist }).SingleOrDefaultAsync(cancellationToken) is { } playing)
+        {
+            current = new VideoSyncJobInfo(now.VideoId, playing.Title, playing.Artist, now.Stage, now.Progress, now.StartedAt,
+                Math.Max(0, (int)(time.GetUtcNow().UtcDateTime - now.LastActivityAt).TotalSeconds));
+        }
+
+        // Technical messages may name files: only for who manages them.
+        var manages = access.Has(Permissions.ManageLibraries) || access.Has(Permissions.EditMetadata);
+        var failures = await db.VideoSyncFailures.AsNoTracking()
+            .Join(videos.Where(v => v.ManualSyncOffsetMs == null), f => f.VideoId, v => v.Id, (f, v) => new { Failure = f, Video = v })
+            .Where(x => x.Failure.VideoHash == x.Video.ContentHash)
+            .OrderByDescending(x => x.Failure.FailedAt)
+            .Take(100)
+            .Select(x => new { x.Video.Id, x.Video.Title, x.Video.Artist, x.Failure.Problem, x.Failure.Message, x.Failure.Attempts, x.Failure.FailedAt, x.Failure.RetryAt })
+            .ToListAsync(cancellationToken);
+        return new VideoSyncQueue(current, failures.Select(x => new VideoSyncProblemInfo(x.Id, x.Title, x.Artist, x.Problem,
+            manages ? x.Message : null, x.Attempts, x.FailedAt, x.RetryAt)).ToList());
+    }
+
+    /// <summary>Tries again the videos that could not be synced: one, or all those the user sees. Returns how many.</summary>
+    public async Task<int> RetrySyncAsync(Guid? videoId, CancellationToken cancellationToken)
+    {
+        var access = Manager();
+        if (!videoSync.Available)
+            throw new ArcanistException.Conflict(ErrorCodes.VideoSyncUnavailable);
+        var videos = catalog.VisibleVideos(access);
+        if (videoId is { } one)
+        {
+            await FindAsync(access, one, cancellationToken);
+            videos = videos.Where(v => v.Id == one);
+        }
+
+        var ids = await db.VideoSyncFailures.Where(f => videos.Any(v => v.Id == f.VideoId)).Select(f => f.VideoId).ToListAsync(cancellationToken);
+        await db.VideoSyncFailures.Where(f => ids.Contains(f.VideoId)).ExecuteDeleteAsync(cancellationToken);
+        // One asked for by name goes first; all of them keep the usual order.
+        if (videoId is { } asked)
+            await RequestAlignmentAsync(asked, cancellationToken);
+        worker.Retry(ids);
+        return ids.Count;
+    }
+
+    /// <summary>Stops syncing the video being synced now; it waits until someone asks for it again.</summary>
+    public async Task<bool> SkipSyncAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var access = Manager();
+        await FindAsync(access, id, cancellationToken);
+        return activity.Skip(id);
     }
 
     /// <summary>What decides a video's sync state, for the user's copies of its song (see <see cref="VideoClips.Sync"/>).</summary>
@@ -104,6 +171,7 @@ public sealed class MusicVideoService(
         public bool Readable { get; init; }
         public bool Aligned { get; init; }
         public bool Failed { get; init; }
+        public bool Problem { get; init; }
     }
 
     private IQueryable<SyncFacts> Describe(IQueryable<MusicVideo> videos, IQueryable<MediaFile> files)
@@ -116,6 +184,7 @@ public sealed class MusicVideoService(
         return videos.Select(v => new SyncFacts
         {
             Id = v.Id,
+            Problem = db.VideoSyncFailures.Any(f => f.VideoId == v.Id && f.VideoHash == v.ContentHash),
             HasSong = songs.Any(f => f.TrackId == v.TrackId || (v.RecordingId != null && f.Track.RecordingId == v.RecordingId)),
             Manual = v.ManualSyncOffsetMs != null,
             Readable = v.LibrarySource.Kind == LibrarySourceKind.Local || v.LibrarySource.Kind == LibrarySourceKind.S3,
@@ -133,7 +202,8 @@ public sealed class MusicVideoService(
         facts = state switch
         {
             VideoSyncFilter.Synced => facts.Where(x => x.HasSong && (x.Manual || x.Aligned)),
-            VideoSyncFilter.Syncing => facts.Where(x => available && x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable),
+            VideoSyncFilter.Syncing => facts.Where(x => available && x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable && !x.Problem),
+            VideoSyncFilter.Problems => facts.Where(x => available && x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable && x.Problem),
             VideoSyncFilter.Unsynced => facts.Where(x => !available && x.HasSong && !x.Manual && !x.Aligned && !x.Failed && x.Readable),
             _ => facts.Where(x => !x.HasSong || (!x.Manual && !x.Aligned && (x.Failed || !x.Readable))),
         };
@@ -248,6 +318,8 @@ public sealed class MusicVideoService(
         if (!videoSync.Available)
             throw new ArcanistException.Conflict(ErrorCodes.VideoSyncUnavailable);
         await db.VideoAlignments.Where(a => a.VideoHash == video.ContentHash).ExecuteDeleteAsync(cancellationToken);
+        await db.VideoSyncFailures.Where(f => f.VideoId == video.Id).ExecuteDeleteAsync(cancellationToken);
+        worker.Retry([video.Id]);
         await RequestAlignmentAsync(video.Id, cancellationToken);
         return await GetAsync(id, cancellationToken);
     }

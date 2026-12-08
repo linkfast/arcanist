@@ -3938,7 +3938,41 @@ export const MusicVideoSyncOverviewQuery = graphql(`
       unsynced
       notSyncable
       progress
+      problems
     }
+    musicVideoSyncQueue(libraryId: $libraryId) {
+      current {
+        videoId
+        title
+        artist
+        stage
+        progress
+        startedAt
+        idleSeconds
+      }
+      problems {
+        videoId
+        title
+        artist
+        problem
+        message
+        attempts
+        failedAt
+        retryAt
+      }
+    }
+  }
+`);
+
+export const RetryMusicVideoSyncMutation = graphql(`
+  mutation RetryMusicVideoSync($videoId: ID) {
+    retryMusicVideoSync(videoId: $videoId)
+  }
+`);
+
+export const SkipMusicVideoSyncMutation = graphql(`
+  mutation SkipMusicVideoSync($id: ID!) {
+    skipMusicVideoSync(id: $id)
   }
 `);
 

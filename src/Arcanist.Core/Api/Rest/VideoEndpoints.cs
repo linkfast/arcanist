@@ -13,6 +13,9 @@ public sealed record SetMusicVideoLiveInput(bool Live);
 
 public sealed record SetMusicVideoSyncOffsetInput(int? OffsetMs);
 
+/// <summary>The video to try again; none tries all of them.</summary>
+public sealed record RetryMusicVideoSyncInput(Guid? VideoId);
+
 /// <summary>Whose audio plays with music videos for the user; null follows the server's default.</summary>
 public sealed record SetMyVideoSettingsInput(VideoAudioMode? Audio);
 
@@ -33,6 +36,18 @@ public static class VideoEndpoints
         videos.MapGet("/sync-overview", (Guid? libraryId, MusicVideoService service, CancellationToken ct) => service.SyncOverviewAsync(libraryId, ct))
             .WithName("MusicVideoSyncOverview")
             .WithSummary("How the sync of the music videos the user sees is going: whether an extension syncs them (ULTIMATE inSYNC), how far it got, and how many are in each state.");
+
+        videos.MapGet("/sync-queue", (Guid? libraryId, MusicVideoService service, CancellationToken ct) => service.SyncQueueAsync(libraryId, ct))
+            .WithName("MusicVideoSyncQueue")
+            .WithSummary("The video being synced now, with its progress, and those the automatic sync could not finish.");
+
+        videos.MapPost("/sync-retry", (RetryMusicVideoSyncInput input, MusicVideoService service, CancellationToken ct) => service.RetrySyncAsync(input.VideoId, ct))
+            .WithName("RetryMusicVideoSync")
+            .WithSummary("Tries again the videos the automatic sync could not finish: one, or all without videoId. Requires MANAGE_LIBRARIES or EDIT_METADATA.");
+
+        videos.MapPost("/{id:guid}/sync-skip", (Guid id, MusicVideoService service, CancellationToken ct) => service.SkipSyncAsync(id, ct))
+            .WithName("SkipMusicVideoSync")
+            .WithSummary("Stops syncing the video being synced now. Requires MANAGE_LIBRARIES or EDIT_METADATA.");
 
         videos.MapGet("/{id:guid}", (Guid id, MusicVideoService service, CancellationToken ct) => service.GetAsync(id, ct))
             .WithName("MusicVideo")

@@ -1,0 +1,15 @@
+name: macOS signing test
+
+# Temporary: runs the packages (macOS arm64 is the one of interest) on a ci-test/* branch. Nothing is published.
+on:
+  push:
+    branches: ["ci-test/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    uses: ./.github/workflows/packages.yml
+    with:
+      version: 0.1.0-citest.1

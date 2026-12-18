@@ -88,6 +88,14 @@ find "$bundle/Arcanist.app/Contents/MacOS" -type f | while IFS= read -r file; do
     case "$(file -b "$file")" in *Mach-O*) ;; *) echo "  $file" ;; esac
 done
 
+echo "DIAG date: $(date '+%F %T %z')"
+dotnet --list-runtimes
+for f in "$bundle/Arcanist.app/Contents/Resources/server/libclrgc.dylib" "$bundle/Arcanist.app/Contents/Resources/server/libclrjit.dylib" "$bundle/Arcanist.app/Contents/Resources/server/libhostfxr.dylib"; do
+    echo "DIAG $f: mtime=$(stat -f '%Sm' -t '%F %T' "$f") ctime=$(stat -f '%Sc' -t '%F %T' "$f") birth=$(stat -f '%SB' -t '%F %T' "$f")"
+done
+echo "DIAG signing libclrgc alone:"; codesign --force --sign - "$bundle/Arcanist.app/Contents/Resources/server/libclrgc.dylib" || echo "DIAG codesign exit $?"
+echo "DIAG touching every file"
+find "$bundle/Arcanist.app" -exec touch -h {} +
 # Ad hoc, with no certificate: every binary (the server's included, outside the folders --deep reaches, and Rust's
 # x86_64 libraries, which the linker leaves unsigned), then the bundle, so Gatekeeper can ask instead of calling it
 # damaged.

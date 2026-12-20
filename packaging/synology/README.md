@@ -97,3 +97,9 @@ make -C spk/arcanist arch-x64-7.2 arch-aarch64-7.2
 
 For a new version, set `PKG_VERS` in `cross/arcanist/Makefile` and `SPK_VERS` in `spk/arcanist/Makefile` (reset
 `SPK_REV` to 1), regenerate the digests and update `CHANGELOG`.
+
+## Damaged database after a power cut
+
+Arcanist checks its database when it starts after a stop that was not clean and repairs it, keeping a copy in
+`/var/packages/arcanist/var/recovery`. If it does not start at all, see `docs/recovery.md` for the command-line
+repair (`arcanist --recover-database`).

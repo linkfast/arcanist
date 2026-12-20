@@ -19,6 +19,9 @@ public static class ErrorCodes
     public const string AccessDenied = "access_denied";
     public const string ConnectionFailed = "connection_failed";
     public const string DatabaseNotEmpty = "database_not_empty";
+
+    /// <summary>Checking or repairing a database is for SQLite; PostgreSQL has its own tools.</summary>
+    public const string RecoveryUnsupported = "recovery_unsupported";
     public const string Unauthorized = "unauthorized";
     public const string Forbidden = "forbidden";
     public const string ReauthenticationRequired = "reauthentication_required";

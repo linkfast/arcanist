@@ -256,6 +256,11 @@ type Documents = {
     "\n  mutation CreateS3Library($input: CreateS3LibraryInput!) {\n    createS3Library(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateS3LibraryDocument,
     "\n  mutation RefreshUltimateCloud {\n    refreshUltimateCloud {\n      ...UltimateCloudStatusFields\n    }\n  }\n": typeof types.RefreshUltimateCloudDocument,
     "\n  mutation ResolvePreviousSqlite($input: ResolvePreviousSqliteInput!) {\n    resolvePreviousSqlite(input: $input) {\n      ...DatabaseStatusFields\n    }\n  }\n": typeof types.ResolvePreviousSqliteDocument,
+    "\n  fragment DatabaseRecoveryFields on DatabaseRecoveryStatus {\n    supported\n    uncleanShutdown\n    uncleanShutdownStartedAt\n    lastRepairAcknowledged\n    autoRepair\n    lastRepair {\n      at\n      trigger\n      succeeded\n      method\n      backupDirectory\n      integrityErrors\n      fixedValues\n      lostRows\n      removedOrphans\n      error\n    }\n  }\n": typeof types.DatabaseRecoveryFieldsFragmentDoc,
+    "\n  query DatabaseRecovery {\n    databaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n": typeof types.DatabaseRecoveryDocument,
+    "\n  mutation CheckDatabase {\n    checkDatabase {\n      ok\n      readable\n      integrityErrors\n      invalidValues {\n        table\n        column\n        kind\n        rows\n      }\n    }\n  }\n": typeof types.CheckDatabaseDocument,
+    "\n  mutation RequestDatabaseRepair {\n    requestDatabaseRepair {\n      restartRequired\n    }\n  }\n": typeof types.RequestDatabaseRepairDocument,
+    "\n  mutation AcknowledgeDatabaseRecovery {\n    acknowledgeDatabaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n": typeof types.AcknowledgeDatabaseRecoveryDocument,
     "\n  fragment BackupJobFields on BackupJob {\n    id\n    backupId\n    backupName\n    status\n    trigger\n    snapshot\n    requestedAt\n    startedAt\n    finishedAt\n    files\n    copied\n    unchanged\n    versioned\n    skipped\n    failed\n    bytes\n    errorCode\n    failures {\n      path\n      code\n    }\n  }\n": typeof types.BackupJobFieldsFragmentDoc,
     "\n  fragment BackupDestinationFields on BackupDestinationInfo {\n    id\n    name\n    kind\n    location\n    backups\n    createdAt\n  }\n": typeof types.BackupDestinationFieldsFragmentDoc,
     "\n  fragment BackupFields on BackupDefinition {\n    id\n    name\n    destination {\n      id\n      name\n      kind\n    }\n    scope\n    items {\n      id\n      name\n    }\n    includeUserData\n    includeServer\n    schedule\n    intervalHours\n    timeOfDay\n    dayOfWeek\n    timeZone\n    retentionDays\n    enabled\n    folder\n    createdAt\n    nextRunAt\n    lastRun {\n      ...BackupJobFields\n    }\n  }\n": typeof types.BackupFieldsFragmentDoc,
@@ -584,6 +589,11 @@ const documents: Documents = {
     "\n  mutation CreateS3Library($input: CreateS3LibraryInput!) {\n    createS3Library(input: $input) {\n      id\n    }\n  }\n": types.CreateS3LibraryDocument,
     "\n  mutation RefreshUltimateCloud {\n    refreshUltimateCloud {\n      ...UltimateCloudStatusFields\n    }\n  }\n": types.RefreshUltimateCloudDocument,
     "\n  mutation ResolvePreviousSqlite($input: ResolvePreviousSqliteInput!) {\n    resolvePreviousSqlite(input: $input) {\n      ...DatabaseStatusFields\n    }\n  }\n": types.ResolvePreviousSqliteDocument,
+    "\n  fragment DatabaseRecoveryFields on DatabaseRecoveryStatus {\n    supported\n    uncleanShutdown\n    uncleanShutdownStartedAt\n    lastRepairAcknowledged\n    autoRepair\n    lastRepair {\n      at\n      trigger\n      succeeded\n      method\n      backupDirectory\n      integrityErrors\n      fixedValues\n      lostRows\n      removedOrphans\n      error\n    }\n  }\n": types.DatabaseRecoveryFieldsFragmentDoc,
+    "\n  query DatabaseRecovery {\n    databaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n": types.DatabaseRecoveryDocument,
+    "\n  mutation CheckDatabase {\n    checkDatabase {\n      ok\n      readable\n      integrityErrors\n      invalidValues {\n        table\n        column\n        kind\n        rows\n      }\n    }\n  }\n": types.CheckDatabaseDocument,
+    "\n  mutation RequestDatabaseRepair {\n    requestDatabaseRepair {\n      restartRequired\n    }\n  }\n": types.RequestDatabaseRepairDocument,
+    "\n  mutation AcknowledgeDatabaseRecovery {\n    acknowledgeDatabaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n": types.AcknowledgeDatabaseRecoveryDocument,
     "\n  fragment BackupJobFields on BackupJob {\n    id\n    backupId\n    backupName\n    status\n    trigger\n    snapshot\n    requestedAt\n    startedAt\n    finishedAt\n    files\n    copied\n    unchanged\n    versioned\n    skipped\n    failed\n    bytes\n    errorCode\n    failures {\n      path\n      code\n    }\n  }\n": types.BackupJobFieldsFragmentDoc,
     "\n  fragment BackupDestinationFields on BackupDestinationInfo {\n    id\n    name\n    kind\n    location\n    backups\n    createdAt\n  }\n": types.BackupDestinationFieldsFragmentDoc,
     "\n  fragment BackupFields on BackupDefinition {\n    id\n    name\n    destination {\n      id\n      name\n      kind\n    }\n    scope\n    items {\n      id\n      name\n    }\n    includeUserData\n    includeServer\n    schedule\n    intervalHours\n    timeOfDay\n    dayOfWeek\n    timeZone\n    retentionDays\n    enabled\n    folder\n    createdAt\n    nextRunAt\n    lastRun {\n      ...BackupJobFields\n    }\n  }\n": types.BackupFieldsFragmentDoc,
@@ -1652,6 +1662,26 @@ export function graphql(source: "\n  mutation RefreshUltimateCloud {\n    refres
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation ResolvePreviousSqlite($input: ResolvePreviousSqliteInput!) {\n    resolvePreviousSqlite(input: $input) {\n      ...DatabaseStatusFields\n    }\n  }\n"): (typeof documents)["\n  mutation ResolvePreviousSqlite($input: ResolvePreviousSqliteInput!) {\n    resolvePreviousSqlite(input: $input) {\n      ...DatabaseStatusFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment DatabaseRecoveryFields on DatabaseRecoveryStatus {\n    supported\n    uncleanShutdown\n    uncleanShutdownStartedAt\n    lastRepairAcknowledged\n    autoRepair\n    lastRepair {\n      at\n      trigger\n      succeeded\n      method\n      backupDirectory\n      integrityErrors\n      fixedValues\n      lostRows\n      removedOrphans\n      error\n    }\n  }\n"): (typeof documents)["\n  fragment DatabaseRecoveryFields on DatabaseRecoveryStatus {\n    supported\n    uncleanShutdown\n    uncleanShutdownStartedAt\n    lastRepairAcknowledged\n    autoRepair\n    lastRepair {\n      at\n      trigger\n      succeeded\n      method\n      backupDirectory\n      integrityErrors\n      fixedValues\n      lostRows\n      removedOrphans\n      error\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query DatabaseRecovery {\n    databaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n"): (typeof documents)["\n  query DatabaseRecovery {\n    databaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CheckDatabase {\n    checkDatabase {\n      ok\n      readable\n      integrityErrors\n      invalidValues {\n        table\n        column\n        kind\n        rows\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation CheckDatabase {\n    checkDatabase {\n      ok\n      readable\n      integrityErrors\n      invalidValues {\n        table\n        column\n        kind\n        rows\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RequestDatabaseRepair {\n    requestDatabaseRepair {\n      restartRequired\n    }\n  }\n"): (typeof documents)["\n  mutation RequestDatabaseRepair {\n    requestDatabaseRepair {\n      restartRequired\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AcknowledgeDatabaseRecovery {\n    acknowledgeDatabaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n"): (typeof documents)["\n  mutation AcknowledgeDatabaseRecovery {\n    acknowledgeDatabaseRecovery {\n      ...DatabaseRecoveryFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -51,6 +51,8 @@ type Query {
   trackWaveform(trackId: ID!, fileId: ID): Waveform!
   "The server's database, the last migration and the SQLite file it left. Administrators only."
   database: DatabaseStatus!
+  "What the server found about its database when it started (a stop that was not clean, a repair) and whether it repairs by itself. Administrators only."
+  databaseRecovery: DatabaseRecoveryStatus!
   "The user's home page: recently played and added albums, mixes, most played, starred tracks, albums to rediscover or never played, and playlists. Empty sections are left out."
   home: Home!
   "Mixes made for the user from their favorite artists, genres and decades, their favorites and music they never played. They change once a day."
@@ -1072,6 +1074,28 @@ type PreviousSqliteFile {
   sizeBytes: Long!
   exists: Boolean!
   migratedAt: DateTime!
+}
+
+type DatabaseRecoveryStatus {
+  supported: Boolean!
+  uncleanShutdown: Boolean!
+  uncleanShutdownStartedAt: DateTime
+  lastRepair: DatabaseRecoveryReport
+  lastRepairAcknowledged: Boolean!
+  autoRepair: Boolean!
+}
+
+type DatabaseRecoveryReport {
+  at: DateTime!
+  trigger: String!
+  succeeded: Boolean!
+  method: String!
+  backupDirectory: String
+  integrityErrors: [String!]!
+  fixedValues: Long!
+  lostRows: Long!
+  removedOrphans: Long!
+  error: String
 }
 
 type Home {
@@ -3750,6 +3774,12 @@ type Mutation {
   cancelRestore(id: ID!): RestoreJobInfo!
   "Stops a run; what it copied stays, and the next run finishes its snapshot. Administrators only."
   cancelBackupRun(id: ID!): BackupJob!
+  "Reads the whole SQLite database looking for damage (a power cut, a failing disk). It changes nothing and can take a while with a big one. Administrators only; 409 recovery_unsupported with PostgreSQL."
+  checkDatabase: DatabaseCheck!
+  "Restarts the server so that the next start checks the SQLite database and repairs it before opening it. The damaged file is copied to the recovery folder first. Wait for /health. Administrators only, with a recent authentication."
+  requestDatabaseRepair: ResetResult!
+  "Dismisses the notice about the last repair of the database. Administrators only."
+  acknowledgeDatabaseRecovery: DatabaseRecoveryStatus!
   "Checks that PostgreSQL answers with a connection string. Administrators only."
   testPostgresConnection(connectionString: String!): DatabaseTestResult!
   "Copies everything to an empty PostgreSQL database with the server in maintenance, then switches to it. Administrators only, with a recent authentication."
@@ -4254,6 +4284,24 @@ input StartRestoreInput {
 input RestoreUserInput {
   userName: String!
   userId: ID
+}
+
+type DatabaseCheck {
+  ok: Boolean!
+  readable: Boolean!
+  integrityErrors: [String!]!
+  invalidValues: [InvalidValues!]!
+}
+
+type InvalidValues {
+  table: String!
+  column: String!
+  kind: String!
+  rows: Long!
+}
+
+type ResetResult {
+  restartRequired: Boolean!
 }
 
 type DatabaseTestResult {
@@ -4848,10 +4896,6 @@ input SetPrivacyInput {
 
 input SetOpenSourceModeInput {
   enabled: Boolean!
-}
-
-type ResetResult {
-  restartRequired: Boolean!
 }
 
 input FactoryResetInput {

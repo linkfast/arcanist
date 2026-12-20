@@ -2970,6 +2970,68 @@ export const ResolvePreviousSqliteMutation = graphql(`
   }
 `);
 
+export const DatabaseRecoveryFields = graphql(`
+  fragment DatabaseRecoveryFields on DatabaseRecoveryStatus {
+    supported
+    uncleanShutdown
+    uncleanShutdownStartedAt
+    lastRepairAcknowledged
+    autoRepair
+    lastRepair {
+      at
+      trigger
+      succeeded
+      method
+      backupDirectory
+      integrityErrors
+      fixedValues
+      lostRows
+      removedOrphans
+      error
+    }
+  }
+`);
+
+export const DatabaseRecoveryQuery = graphql(`
+  query DatabaseRecovery {
+    databaseRecovery {
+      ...DatabaseRecoveryFields
+    }
+  }
+`);
+
+export const CheckDatabaseMutation = graphql(`
+  mutation CheckDatabase {
+    checkDatabase {
+      ok
+      readable
+      integrityErrors
+      invalidValues {
+        table
+        column
+        kind
+        rows
+      }
+    }
+  }
+`);
+
+export const RequestDatabaseRepairMutation = graphql(`
+  mutation RequestDatabaseRepair {
+    requestDatabaseRepair {
+      restartRequired
+    }
+  }
+`);
+
+export const AcknowledgeDatabaseRecoveryMutation = graphql(`
+  mutation AcknowledgeDatabaseRecovery {
+    acknowledgeDatabaseRecovery {
+      ...DatabaseRecoveryFields
+    }
+  }
+`);
+
 // Backups
 
 export const BackupJobFields = graphql(`

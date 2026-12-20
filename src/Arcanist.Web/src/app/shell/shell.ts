@@ -62,6 +62,7 @@ import { Brand } from '../shared/brand';
 import { ThemeSelect } from '../shared/theme-select';
 import { TourService } from '../core/tour/tour.service';
 import { TourOverlay } from '../shared/tour-overlay';
+import { RecoveryNotice } from './recovery-notice';
 import { UpdateNotice } from './update-notice';
 
 /** Layout of the signed-in panel: navigation on the side (on top on small screens) and the page content. */
@@ -78,6 +79,7 @@ import { UpdateNotice } from './update-notice';
     LanguageSelect,
     ThemeSelect,
     UpdateNotice,
+    RecoveryNotice,
     TourOverlay,
     AdvancedToggle,
   ],
@@ -315,6 +317,7 @@ import { UpdateNotice } from './update-notice';
       <!-- In a chunk of its own: most visits have nothing to tell. -->
       @defer (on idle) {
         <app-update-notice />
+        <app-recovery-notice />
       }
     </div>
   `,

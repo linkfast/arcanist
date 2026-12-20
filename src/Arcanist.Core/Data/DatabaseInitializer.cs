@@ -1,5 +1,6 @@
 using Arcanist.Core.Hosting;
 using Arcanist.Core.Setup;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -65,12 +66,33 @@ public sealed class DatabaseInitializer(ArcanistPaths paths, ILoggerFactory logg
 internal sealed class DatabaseMigrationService(
     IOptions<DatabaseOptions> database,
     IOptions<SetupOptions> setup,
-    DatabaseInitializer initializer) : IHostedService
+    DatabaseInitializer initializer,
+    ArcanistPaths paths,
+    IConfiguration configuration,
+    ILogger<DatabaseMigrationService> logger) : IHostedService
 {
-    public Task StartAsync(CancellationToken cancellationToken) =>
-        setup.Value.Completed && database.Value.Provider is not null
-            ? initializer.MigrateAsync(database.Value, cancellationToken)
-            : Task.CompletedTask;
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (!setup.Value.Completed || database.Value.Provider is null)
+            return;
+
+        try
+        {
+            await initializer.MigrateAsync(database.Value, cancellationToken);
+        }
+        catch (SqliteException e) when (e.SqliteErrorCode is 11 or 26 && Recovery.DatabaseStartupCheck.SqliteFile(configuration, paths) is { } file
+                                        && configuration.GetValue("Arcanist:Recovery:AutoRepair", true))
+        {
+            // 11 is a damaged database and 26 a file that is not one: whatever could be read is worth more than a server that will not start.
+            logger.LogError(e, "The database is damaged; repairing it");
+            var report = Recovery.SqliteRecovery.Repair(file, Recovery.DatabaseStartupCheck.RecoveryDirectory(paths), "startup_error",
+                message => logger.LogWarning("{Message}", message));
+            if (!report.Succeeded)
+                throw;
+            logger.LogWarning("The database was repaired ({Method}); the original is in {Backup}", report.Method, report.BackupDirectory);
+            await initializer.MigrateAsync(database.Value, cancellationToken);
+        }
+    }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

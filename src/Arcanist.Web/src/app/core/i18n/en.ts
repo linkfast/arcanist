@@ -2078,6 +2078,19 @@ export const en: Dictionary = {
         'Set outside the panel (environment variable Arcanist__Network__PublicUrl): change it there.',
     },
   },
+  recovery: {
+    notice: {
+      title: 'Arcanist repaired its database',
+      failedTitle: 'Arcanist could not repair its database',
+      unclean:
+        'The server did not stop normally the last time (a power cut, a crash or a forced stop) and, when it started, it found the database damaged.',
+      other: 'The database was damaged and was repaired.',
+      failed: 'The database is damaged and the repair failed. Nothing was deleted.',
+      details: 'See details',
+      ok: 'Got it',
+    },
+  },
+
   updates: {
     notice: {
       title: 'Arcanist {version} is available',
@@ -2665,6 +2678,34 @@ export const en: Dictionary = {
       location: 'Location',
       size: 'Size',
       migrated: 'Migrated',
+    },
+    recovery: {
+      title: 'Check and repair',
+      description:
+        'A power cut or a failing disk can damage the SQLite database. Arcanist looks at it when it starts after a stop that was not clean, and repairs it if it has to.',
+      unclean:
+        'The server did not stop normally the last time (a power cut, a crash or a forced stop).',
+      repaired: {
+        none: 'The database was fine.',
+        values: 'Some values the server could not read were fixed in place. Nothing was lost.',
+        reindex: 'The database’s indexes were rebuilt. Nothing was lost.',
+        salvage:
+          'The data was damaged: a new database was made with everything that could be read.',
+      },
+      failed: 'The database could not be repaired.',
+      lost: '{rows} row(s) could not be read and {orphans} that depended on them were left out. Scanning the libraries brings the music back; ratings and playlists in the lost rows are not recovered.',
+      backup: 'The damaged original was kept in:',
+      check: 'Check the database',
+      repair: 'Repair',
+      fine: 'The whole database was read and it is fine.',
+      problems: 'The database has problems:',
+      invalid: '{rows} value(s) the server cannot read in {where}.',
+      safe: 'Checking only reads. Repairing restarts the server and, before opening the database, copies it aside; nothing deletes that copy.',
+      confirmTitle: 'Repair the database?',
+      confirmHelp:
+        'The server restarts for a moment. When it starts it looks at the database, copies the damaged file aside and repairs it. With a large database this can take several minutes.',
+      waiting: 'Restarting and repairing… the panel comes back by itself.',
+      done: 'The server is back.',
     },
     migrate: {
       title: 'Migrate to PostgreSQL',
@@ -3773,6 +3814,8 @@ export const en: Dictionary = {
     overlapping: 'That folder overlaps another one: it is inside it, or contains it.',
     connection_failed: 'Could not connect to the database.',
     database_not_empty: 'That database already holds data from another installation.',
+    recovery_unsupported:
+      'Only the SQLite database can be checked and repaired here; PostgreSQL has its own tools.',
     setup_code_invalid: 'The code is not correct.',
     setup_completed: 'The server is already set up.',
     setup_required: 'The server is not set up yet.',

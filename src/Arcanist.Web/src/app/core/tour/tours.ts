@@ -530,6 +530,14 @@ export const TOURS: Record<string, Tour> = {
         },
       },
       {
+        target: '[data-tour="database-recovery"]',
+        title: { es: 'Si se va la luz', en: 'If the power goes' },
+        body: {
+          es: 'Tras un apagón o un cierre forzado, Arcanist revisa su base de datos al arrancar y la repara si hace falta, guardando antes una copia. Aquí puedes comprobarla o repararla cuando quieras.',
+          en: 'After a power cut or a forced stop, Arcanist checks its database at start and repairs it if needed, copying it aside first. Here you can check or repair it whenever you want.',
+        },
+      },
+      {
         target: '[data-tour="database-migrate"]',
         title: { es: 'Pasar a PostgreSQL', en: 'Moving to PostgreSQL' },
         body: {

@@ -301,7 +301,7 @@ public sealed class UpdateChecker(
 }
 
 /// <summary>Checks for a newer Arcanist a minute after starting, then every <see cref="UpdateOptions.Interval"/>.</summary>
-public sealed class UpdateCheckWorker(UpdateChecker checker, IOptionsMonitor<Setup.SetupOptions> setup, IOptionsMonitor<UpdateOptions> options, TimeProvider time)
+public sealed class UpdateCheckWorker(UpdateChecker checker, IOptionsMonitor<Setup.SetupOptions> setup, IOptionsMonitor<UpdateOptions> options, TimeProvider time, ILogger<UpdateCheckWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -313,7 +313,17 @@ public sealed class UpdateCheckWorker(UpdateChecker checker, IOptionsMonitor<Set
             {
                 // Before setup there is no database to keep the result in.
                 if (setup.CurrentValue.Completed && options.CurrentValue.CheckInBackground)
-                    await checker.CheckAsync(stoppingToken);
+                {
+                    try
+                    {
+                        await checker.CheckAsync(stoppingToken);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        // Looking for updates is never worth stopping the server: a damaged database or a network failure waits for the next time.
+                        logger.LogWarning(e, "Looking for a new version failed");
+                    }
+                }
                 await Task.Delay(options.CurrentValue.Interval, time, stoppingToken);
             }
         }

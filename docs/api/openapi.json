@@ -10571,6 +10571,90 @@
         }
       }
     },
+    "/rest/v1/database/recovery": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "summary": "What the server found about its database when it started (a stop that was not clean, a repair) and whether it repairs by itself. Administrators only.",
+        "operationId": "DatabaseRecovery",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseRecoveryStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/database/recovery/check": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "summary": "Reads the whole SQLite database looking for damage (a power cut, a failing disk). It changes nothing and can take a while with a big one. Administrators only; 409 recovery_unsupported with PostgreSQL.",
+        "operationId": "CheckDatabase",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/database/recovery/repair": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "summary": "Restarts the server so that the next start checks the SQLite database and repairs it before opening it. The damaged file is copied to the recovery folder first. Wait for /health. Administrators only, with a recent authentication.",
+        "operationId": "RequestDatabaseRepair",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/database/recovery/acknowledge": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "summary": "Dismisses the notice about the last repair of the database. Administrators only.",
+        "operationId": "AcknowledgeDatabaseRecovery",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseRecoveryStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rest/v1/ultimate-cloud": {
       "get": {
         "tags": [
@@ -18585,6 +18669,35 @@
           }
         }
       },
+      "DatabaseCheck": {
+        "required": [
+          "ok",
+          "readable",
+          "integrityErrors",
+          "invalidValues"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "readable": {
+            "type": "boolean"
+          },
+          "integrityErrors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "invalidValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvalidValues"
+            }
+          }
+        }
+      },
       "DatabaseMigration": {
         "required": [
           "phase",
@@ -18647,6 +18760,120 @@
           "POSTGRES",
           null
         ]
+      },
+      "DatabaseRecoveryReport": {
+        "required": [
+          "at",
+          "trigger",
+          "succeeded",
+          "method",
+          "backupDirectory",
+          "integrityErrors",
+          "fixedValues",
+          "lostRows",
+          "removedOrphans",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "method": {
+            "type": "string"
+          },
+          "backupDirectory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "integrityErrors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fixedValues": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lostRows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "removedOrphans": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DatabaseRecoveryStatus": {
+        "required": [
+          "supported",
+          "uncleanShutdown",
+          "uncleanShutdownStartedAt",
+          "lastRepair",
+          "lastRepairAcknowledged",
+          "autoRepair"
+        ],
+        "type": "object",
+        "properties": {
+          "supported": {
+            "type": "boolean"
+          },
+          "uncleanShutdown": {
+            "type": "boolean"
+          },
+          "uncleanShutdownStartedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastRepair": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DatabaseRecoveryReport"
+              }
+            ]
+          },
+          "lastRepairAcknowledged": {
+            "type": "boolean"
+          },
+          "autoRepair": {
+            "type": "boolean"
+          }
+        }
       },
       "DatabaseStatus": {
         "required": [
@@ -21368,6 +21595,34 @@
           "makeDefault": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "InvalidValues": {
+        "required": [
+          "table",
+          "column",
+          "kind",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "column": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "rows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },

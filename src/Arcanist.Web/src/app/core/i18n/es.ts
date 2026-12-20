@@ -2099,6 +2099,19 @@ export const es: Dictionary = {
         'Fijada fuera del panel (variable de entorno Arcanist__Network__PublicUrl): cámbiala allí.',
     },
   },
+  recovery: {
+    notice: {
+      title: 'Arcanist reparó su base de datos',
+      failedTitle: 'Arcanist no pudo reparar su base de datos',
+      unclean:
+        'El servidor no se cerró con normalidad la última vez (un apagón, un fallo o una parada forzada) y al arrancar encontró la base de datos dañada.',
+      other: 'La base de datos tenía daños y se reparó.',
+      failed: 'La base de datos tiene daños y la reparación falló. Nada se borró.',
+      details: 'Ver detalles',
+      ok: 'Entendido',
+    },
+  },
+
   updates: {
     notice: {
       title: 'Arcanist {version} ya está disponible',
@@ -2692,6 +2705,35 @@ export const es: Dictionary = {
       location: 'Ubicación',
       size: 'Tamaño',
       migrated: 'Migrada',
+    },
+    recovery: {
+      title: 'Comprobar y reparar',
+      description:
+        'Un apagón o un disco que falla pueden dañar la base de datos SQLite. Arcanist la revisa al arrancar tras un cierre que no fue normal y, si hace falta, la repara.',
+      unclean:
+        'La última vez el servidor no se cerró con normalidad (un apagón, un fallo o una parada forzada).',
+      repaired: {
+        none: 'La base de datos estaba bien.',
+        values:
+          'Se corrigieron en su sitio algunos valores que el servidor no podía leer. No se perdió nada.',
+        reindex: 'Se reconstruyeron los índices de la base de datos. No se perdió nada.',
+        salvage:
+          'Los datos estaban dañados: se creó una base de datos nueva con todo lo que se pudo leer.',
+      },
+      failed: 'No se pudo reparar la base de datos.',
+      lost: 'No se pudieron leer {rows} fila(s) y se dejaron fuera {orphans} que dependían de ellas. Al escanear las bibliotecas vuelve la música; las valoraciones y playlists de las filas perdidas no se recuperan.',
+      backup: 'El original dañado se guardó en:',
+      check: 'Comprobar la base de datos',
+      repair: 'Reparar',
+      fine: 'Se leyó toda la base de datos y está bien.',
+      problems: 'La base de datos tiene problemas:',
+      invalid: '{rows} valor(es) que el servidor no puede leer en {where}.',
+      safe: 'Comprobar solo lee. Reparar reinicia el servidor y, antes de abrir la base de datos, la copia aparte; nada borra esa copia.',
+      confirmTitle: '¿Reparar la base de datos?',
+      confirmHelp:
+        'El servidor se reinicia un momento. Al arrancar revisa la base de datos, copia aparte el archivo dañado y lo repara. Con una base de datos grande puede tardar varios minutos.',
+      waiting: 'Reiniciando y reparando… el panel vuelve solo.',
+      done: 'El servidor ha vuelto.',
     },
     migrate: {
       title: 'Migrar a PostgreSQL',
@@ -3822,6 +3864,8 @@ export const es: Dictionary = {
     overlapping: 'Esa carpeta se solapa con otra: está dentro de ella o la contiene.',
     connection_failed: 'No se pudo conectar con la base de datos.',
     database_not_empty: 'Esa base de datos ya tiene datos de otra instalación.',
+    recovery_unsupported:
+      'Solo la base de datos SQLite se puede comprobar y reparar aquí; PostgreSQL tiene sus propias herramientas.',
     setup_code_invalid: 'El código no es correcto.',
     setup_completed: 'El servidor ya está configurado.',
     setup_required: 'El servidor aún no está configurado.',

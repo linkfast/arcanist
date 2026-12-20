@@ -28,6 +28,7 @@ describe('translations', () => {
       'access_denied',
       'connection_failed',
       'database_not_empty',
+      'recovery_unsupported',
       'unauthorized',
       'forbidden',
       'reauthentication_required',

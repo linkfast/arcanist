@@ -55,6 +55,10 @@ if (args is [Arcanist.Core.Videos.VideoSyncProcess.Argument])
 if (args is [SelfUpdateTool.Argument])
     Environment.Exit(SelfUpdateTool.RunAsync().GetAwaiter().GetResult());
 
+// Looks at the database and repairs it, without starting the server: see RecoveryTool.
+if (args.Contains(Arcanist.Core.Data.Recovery.RecoveryTool.Argument))
+    Environment.Exit(Arcanist.Core.Data.Recovery.RecoveryTool.Run(args));
+
 TextNormalizer.EnsureSupported();
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -75,6 +79,8 @@ FactoryReset.ApplyIfRequested(paths, Console.WriteLine);
 PendingRestore.ApplyIfRequested(paths, Console.WriteLine);
 builder.Configuration.AddArcanistSettingsFile(paths);
 builder.Services.AddSingleton(paths);
+// After a power cut or a crash the database may be damaged: it is looked at (and repaired) before anything opens it.
+builder.Services.AddSingleton(Arcanist.Core.Data.Recovery.DatabaseStartupCheck.Run(paths, builder.Configuration, Console.WriteLine));
 // ASP.NET Core creates these keys anyway; keep them with the rest of the state instead of the user profile. Arcanist
 // protects nothing with them (tokens have their own key), so they are stored unencrypted like that key, and the
 // warning saying so is silenced in appsettings.json.

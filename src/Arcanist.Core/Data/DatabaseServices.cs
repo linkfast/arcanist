@@ -102,6 +102,7 @@ public static class DatabaseServiceCollectionExtensions
         services.AddSingleton<IArcanistDbContextFactory, ArcanistDbContextFactory>();
         services.AddSingleton<DatabaseMigrator>();
         services.AddScoped<Application.Database.DatabaseService>();
+        services.AddScoped<Application.Database.DatabaseRecoveryService>();
         services.AddScoped<ArcanistDbContext>(sp => sp.GetRequiredService<IArcanistDbContextFactory>().CreateDbContext());
         services.AddSingleton<DatabaseInitializer>();
         services.AddHostedService<DatabaseMigrationService>();

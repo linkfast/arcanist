@@ -32,6 +32,7 @@ import {
   TestPostgresConnectionMutation,
 } from '../../graphql/operations';
 import { DirectoryCreator, DirectoryLoader, FolderPicker } from '../../shared/folder-picker';
+import { DatabaseRecoveryCard } from '../../shared/database-recovery';
 import { StorageUsageCard } from '../../shared/storage-usage';
 import { BytesPipe, CountPipe, DateTimePipe, RelativeTimePipe } from '../../shared/format';
 
@@ -70,6 +71,7 @@ interface MaintenanceState {
     RelativeTimePipe,
     FolderPicker,
     StorageUsageCard,
+    DatabaseRecoveryCard,
   ],
   templateUrl: './database.page.html',
 })

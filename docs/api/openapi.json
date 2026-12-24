@@ -6146,6 +6146,7 @@
         "tags": [
           "Playlists"
         ],
+        "summary": "A playlist of the user\u0027s own. With \u0060smart\u0060, a smart playlist (SMART_PLAYLISTS): its tracks are found by its rules each time it is read, and it takes no trackIds.",
         "operationId": "CreatePlaylist",
         "requestBody": {
           "content": {
@@ -6206,7 +6207,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "Renames, describes and makes a playlist public or not. Owner and managers.",
+        "summary": "Renames, describes and makes a playlist public or not, and changes a smart playlist\u0027s rules (\u0060smart\u0060). Owner and managers.",
         "operationId": "UpdatePlaylist",
         "parameters": [
           {
@@ -6271,7 +6272,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "A playlist\u0027s tracks in order, page by page (100 by default, at most 1000).",
+        "summary": "A playlist\u0027s tracks in order, page by page (100 by default, at most 1000). A smart playlist\u0027s are those its rules find now for the user (an entry\u0027s id is its track\u0027s).",
         "operationId": "PlaylistEntries",
         "parameters": [
           {
@@ -6320,7 +6321,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "Adds tracks at the end or at a position. Owner and collaborators.",
+        "summary": "Adds tracks at the end or at a position. Owner and collaborators; not in a smart playlist (playlist_is_smart).",
         "operationId": "AddPlaylistTracks",
         "parameters": [
           {
@@ -6362,7 +6363,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "Makes a private playlist of the user\u0027s own with the tracks of one they can see.",
+        "summary": "Makes a private playlist of the user\u0027s own with the tracks of one they can see (of a smart playlist, a smart playlist with its rules).",
         "operationId": "CopyPlaylist",
         "parameters": [
           {
@@ -6410,7 +6411,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "Removes entries. Owner and collaborators.",
+        "summary": "Removes entries. Owner and collaborators; not in a smart playlist (playlist_is_smart).",
         "operationId": "RemovePlaylistEntries",
         "parameters": [
           {
@@ -6452,7 +6453,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "Moves entries together to a position, keeping their order. Owner and collaborators.",
+        "summary": "Moves entries together to a position, keeping their order. Owner and collaborators; not in a smart playlist (playlist_is_smart).",
         "operationId": "MovePlaylistEntries",
         "parameters": [
           {
@@ -6578,7 +6579,7 @@
         "tags": [
           "Playlists"
         ],
-        "summary": "Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise).",
+        "summary": "Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise); not for smart playlists (playlist_is_smart).",
         "operationId": "CreatePlaylistLink",
         "parameters": [
           {
@@ -15780,7 +15781,8 @@
           "TRACK_UPLOADER",
           "MY_CLOUD_VIDEO_UPLOADS",
           "MANUAL_VIDEO_SYNC",
-          "VIDEO_AUTO_SYNC"
+          "VIDEO_AUTO_SYNC",
+          "SMART_PLAYLISTS"
         ]
       },
       "AppPassword": {
@@ -18458,6 +18460,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "smart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SmartPlaylistRulesInput"
+              }
+            ]
           }
         }
       },
@@ -27271,6 +27283,16 @@
               "null",
               "string"
             ]
+          },
+          "smart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SmartPlaylistRules"
+              }
+            ]
           }
         }
       },
@@ -27458,7 +27480,8 @@
       "PlaylistType": {
         "enum": [
           "NORMAL",
-          "JUKEBOX_JAM"
+          "JUKEBOX_JAM",
+          "SMART"
         ]
       },
       "PlayOnDlnaRendererInput": {
@@ -30740,6 +30763,190 @@
           }
         }
       },
+      "SmartPlaylistField": {
+        "enum": [
+          "TITLE",
+          "ARTIST",
+          "ALBUM",
+          "GENRE",
+          "YEAR",
+          "QUALITY",
+          "STARRED",
+          "PLAYS",
+          "DATE_ADDED",
+          "LAST_PLAYED",
+          "DURATION",
+          "BPM",
+          "FORMAT"
+        ]
+      },
+      "SmartPlaylistMatch": {
+        "enum": [
+          "ALL",
+          "ANY"
+        ]
+      },
+      "SmartPlaylistOperator": {
+        "enum": [
+          "CONTAINS",
+          "NOT_CONTAINS",
+          "IS",
+          "IS_NOT",
+          "STARTS_WITH",
+          "GREATER_THAN",
+          "LESS_THAN",
+          "BETWEEN",
+          "AT_LEAST",
+          "IN_LAST",
+          "NOT_IN_LAST",
+          "IS_TRUE",
+          "IS_FALSE"
+        ]
+      },
+      "SmartPlaylistOrder": {
+        "enum": [
+          "ARTIST",
+          "TITLE",
+          "MOST_PLAYED",
+          "LEAST_PLAYED",
+          "RECENTLY_ADDED",
+          "OLDEST_ADDED",
+          "RECENTLY_PLAYED",
+          "NEWEST",
+          "RANDOM"
+        ]
+      },
+      "SmartPlaylistRule": {
+        "required": [
+          "field",
+          "operator",
+          "value",
+          "value2"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/SmartPlaylistField"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/SmartPlaylistOperator"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SmartPlaylistRuleInput": {
+        "required": [
+          "field",
+          "operator"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/SmartPlaylistField"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/SmartPlaylistOperator"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SmartPlaylistRules": {
+        "required": [
+          "match",
+          "rules",
+          "limit",
+          "order"
+        ],
+        "type": "object",
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/SmartPlaylistMatch"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartPlaylistRule"
+            }
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "order": {
+            "$ref": "#/components/schemas/SmartPlaylistOrder"
+          }
+        }
+      },
+      "SmartPlaylistRulesInput": {
+        "required": [
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartPlaylistRuleInput"
+            }
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SmartPlaylistMatch"
+              }
+            ]
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "order": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SmartPlaylistOrder"
+              }
+            ]
+          }
+        }
+      },
       "SnapshotAlbum": {
         "required": [
           "id",
@@ -33834,6 +34041,16 @@
           },
           "isPublic": {
             "type": "boolean"
+          },
+          "smart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SmartPlaylistRulesInput"
+              }
+            ]
           }
         }
       },

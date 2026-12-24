@@ -27,7 +27,7 @@ public static class PlaylistEndpoints
         playlists.MapGet("/{playlistId:guid}/entries", (Guid playlistId, string? after, int? first, PlaylistService service, CancellationToken ct) =>
                 service.EntriesAsync(playlistId, after, first, ct))
             .WithName("PlaylistEntries")
-            .WithSummary("A playlist's tracks in order, page by page (100 by default, at most 1000).");
+            .WithSummary("A playlist's tracks in order, page by page (100 by default, at most 1000). A smart playlist's are those its rules find now for the user (an entry's id is its track's).");
 
         playlists.MapPost("", async (CreatePlaylistInput input, PlaylistService service, CancellationToken ct) =>
             {
@@ -35,12 +35,13 @@ public static class PlaylistEndpoints
                 return Results.Created($"/rest/v1/playlists/{playlist.Id}", playlist);
             })
             .WithName("CreatePlaylist")
+            .WithSummary("A playlist of the user's own. With `smart`, a smart playlist (SMART_PLAYLISTS): its tracks are found by its rules each time it is read, and it takes no trackIds.")
             .Produces<Playlist>(StatusCodes.Status201Created);
 
         playlists.MapPut("/{id:guid}", (Guid id, UpdatePlaylistInput input, PlaylistService service, CancellationToken ct) =>
                 service.UpdateAsync(id, input, ct))
             .WithName("UpdatePlaylist")
-            .WithSummary("Renames, describes and makes a playlist public or not. Owner and managers.");
+            .WithSummary("Renames, describes and makes a playlist public or not, and changes a smart playlist's rules (`smart`). Owner and managers.");
 
         playlists.MapDelete("/{id:guid}", async (Guid id, PlaylistService service, CancellationToken ct) =>
             {
@@ -53,22 +54,22 @@ public static class PlaylistEndpoints
         playlists.MapPost("/{id:guid}/copy", (Guid id, CopyPlaylistInput? input, PlaylistService service, CancellationToken ct) =>
                 service.CopyAsync(id, input?.Name, ct))
             .WithName("CopyPlaylist")
-            .WithSummary("Makes a private playlist of the user's own with the tracks of one they can see.");
+            .WithSummary("Makes a private playlist of the user's own with the tracks of one they can see (of a smart playlist, a smart playlist with its rules).");
 
         playlists.MapPost("/{playlistId:guid}/entries", (Guid playlistId, AddPlaylistTracksInput input, PlaylistService service, CancellationToken ct) =>
                 service.AddTracksAsync(playlistId, input, ct))
             .WithName("AddPlaylistTracks")
-            .WithSummary("Adds tracks at the end or at a position. Owner and collaborators.");
+            .WithSummary("Adds tracks at the end or at a position. Owner and collaborators; not in a smart playlist (playlist_is_smart).");
 
         playlists.MapPost("/{playlistId:guid}/entries/remove", (Guid playlistId, PlaylistEntryIdsInput input, PlaylistService service, CancellationToken ct) =>
                 service.RemoveEntriesAsync(playlistId, input.EntryIds, ct))
             .WithName("RemovePlaylistEntries")
-            .WithSummary("Removes entries. Owner and collaborators.");
+            .WithSummary("Removes entries. Owner and collaborators; not in a smart playlist (playlist_is_smart).");
 
         playlists.MapPost("/{playlistId:guid}/entries/move", (Guid playlistId, MovePlaylistEntriesInput input, PlaylistService service, CancellationToken ct) =>
                 service.MoveEntriesAsync(playlistId, input, ct))
             .WithName("MovePlaylistEntries")
-            .WithSummary("Moves entries together to a position, keeping their order. Owner and collaborators.");
+            .WithSummary("Moves entries together to a position, keeping their order. Owner and collaborators; not in a smart playlist (playlist_is_smart).");
 
         playlists.MapPut("/{playlistId:guid}/collaborators", (Guid playlistId, PlaylistCollaboratorsInput input, PlaylistService service, CancellationToken ct) =>
                 service.SetCollaboratorsAsync(playlistId, input.UserIds, ct))
@@ -83,7 +84,7 @@ public static class PlaylistEndpoints
         playlists.MapPost("/{playlistId:guid}/link", (Guid playlistId, PlaylistService service, CancellationToken ct) =>
                 service.CreateLinkAsync(playlistId, ct))
             .WithName("CreatePlaylistLink")
-            .WithSummary("Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise).");
+            .WithSummary("Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise); not for smart playlists (playlist_is_smart).");
 
         playlists.MapDelete("/{playlistId:guid}/link", (Guid playlistId, PlaylistService service, CancellationToken ct) =>
                 service.RevokeLinkAsync(playlistId, ct))

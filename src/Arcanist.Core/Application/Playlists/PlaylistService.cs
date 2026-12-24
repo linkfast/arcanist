@@ -58,14 +58,55 @@ public sealed class PlaylistService(
         return (await ToModelsAsync(access, [playlist], cancellationToken))[0];
     }
 
-    /// <summary>The playlist's tracks in order, page by page.</summary>
+    /// <summary>The playlist's tracks in order, page by page (a smart playlist's as its rules find them now).</summary>
     public async Task<PlaylistEntryPage> EntriesAsync(Guid id, string? after, int? first, CancellationToken cancellationToken)
     {
         var access = guard.Authenticated();
-        if (!await Visible(access).AnyAsync(p => p.Id == id, cancellationToken))
-            throw new ArcanistException.NotFound();
-        return await PageAsync(access, id, after, first, cancellationToken);
+        var playlist = await Visible(access).AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancellationToken)
+                       ?? throw new ArcanistException.NotFound();
+        return playlist.Kind == PlaylistKind.Smart
+            ? await SmartPageAsync(access, playlist, after, first, cancellationToken)
+            : await PageAsync(access, id, after, first, cancellationToken);
     }
+
+    /// <summary>
+    /// A page of a smart playlist: its tracks found now, numbered from 0. An entry's id is its track's (a smart playlist
+    /// has each track once), and the cursor is the last position, as in the others.
+    /// </summary>
+    private async Task<PlaylistEntryPage> SmartPageAsync(UserAccess access, PlaylistEntity playlist, string? after, int? first, CancellationToken cancellationToken)
+    {
+        var found = await SmartTracksAsync(access, playlist, cancellationToken);
+        var start = 0;
+        if (after is not null)
+        {
+            if (!int.TryParse(after, NumberStyles.None, CultureInfo.InvariantCulture, out var position))
+                throw ArcanistException.Field("after", ErrorCodes.InvalidFormat);
+            start = position + 1;
+        }
+
+        var size = Math.Clamp(first ?? DefaultPageSize, 1, MaxPageSize);
+        var page = found.Skip(start).Take(size).ToList();
+        var next = start + size < found.Count ? (start + size - 1).ToString(CultureInfo.InvariantCulture) : null;
+        var tracks = await catalog.VisibleTracksAsync(access, page.Select(t => t.Id).ToList(), cancellationToken);
+        return new PlaylistEntryPage(
+            page.Select((t, i) => (Track: t, Position: start + i))
+                .Where(e => tracks.ContainsKey(e.Track.Id))
+                .Select(e => new PlaylistEntry(e.Track.Id, e.Position, tracks[e.Track.Id], tracks[e.Track.Id].AddedAt, null))
+                .ToList(),
+            next,
+            found.Count);
+    }
+
+    /// <summary>What a smart playlist holds for <paramref name="access"/>, found once per request.</summary>
+    private async Task<IReadOnlyList<SmartTrack>> SmartTracksAsync(UserAccess access, PlaylistEntity playlist, CancellationToken cancellationToken)
+    {
+        var key = (playlist.Id, access.UserId, playlist.UpdatedAt);
+        if (!_smart.TryGetValue(key, out var found))
+            _smart[key] = found = await new SmartPlaylistEvaluator(db, catalog, time).EvaluateAsync(access, playlist, cancellationToken);
+        return found;
+    }
+
+    private readonly Dictionary<(Guid Playlist, Guid Viewer, DateTime UpdatedAt), IReadOnlyList<SmartTrack>> _smart = [];
 
     /// <summary>A page of entries as <paramref name="access"/> sees them (their tracks, the others left out).</summary>
     internal async Task<PlaylistEntryPage> PageAsync(UserAccess access, Guid id, string? after, int? first, CancellationToken cancellationToken)
@@ -99,7 +140,7 @@ public sealed class PlaylistService(
     public async Task<Playlist> CreateAsync(CreatePlaylistInput input, CancellationToken cancellationToken)
     {
         var access = guard.Authenticated();
-        var playlist = await NewAsync(access, input, PlaylistKind.Normal, cancellationToken);
+        var playlist = await NewAsync(access, input, input.Smart is null ? PlaylistKind.Normal : PlaylistKind.Smart, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         Publish(playlist, []);
         return await GetAsync(playlist.Id, cancellationToken);
@@ -113,6 +154,14 @@ public sealed class PlaylistService(
         var trackIds = input.TrackIds ?? [];
         if (trackIds.Count > MaxEntries)
             errors.Add("trackIds", ErrorCodes.PlaylistFull);
+        string? smartRules = null;
+        if (kind == PlaylistKind.Smart)
+        {
+            // A smart playlist's tracks come from its rules only.
+            if (trackIds.Count > 0)
+                errors.Add("trackIds", ErrorCodes.PlaylistIsSmart);
+            smartRules = SmartPlaylists.Serialize(SmartPlaylists.FromInput(input.Smart ?? new SmartPlaylistRulesInput([]), errors));
+        }
         errors.ThrowIfAny();
         await EnsureTracksVisibleAsync(access, trackIds, cancellationToken);
 
@@ -126,6 +175,7 @@ public sealed class PlaylistService(
             SearchText = FullTextSearch.Text(name, input.Description),
             IsPublic = input.IsPublic,
             Kind = kind,
+            SmartRules = smartRules,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -143,9 +193,19 @@ public sealed class PlaylistService(
         var (_, playlist) = await FindAsync(id, PlaylistRole.Manager, cancellationToken);
         var errors = new ValidationErrors();
         var name = ValidateNames(input.Name, input.Description, errors);
+        string? smartRules = null;
+        if (input.Smart is not null)
+        {
+            // Rules only for a smart playlist: a playlist never changes kind.
+            if (playlist.Kind != PlaylistKind.Smart)
+                errors.Add("smart", ErrorCodes.InvalidFormat);
+            smartRules = SmartPlaylists.Serialize(SmartPlaylists.FromInput(input.Smart, errors));
+        }
         errors.ThrowIfAny();
 
         var members = MemberIds(playlist);
+        if (smartRules is not null)
+            playlist.SmartRules = smartRules;
         playlist.Name = name;
         playlist.NormalizedName = TextNormalizer.Normalize(name);
         playlist.Description = Clean(input.Description);
@@ -182,6 +242,11 @@ public sealed class PlaylistService(
     /// <summary>Copies a playlist the user reached by its public link.</summary>
     internal async Task<Playlist> CopyFromAsync(UserAccess access, PlaylistEntity source, string? name, CancellationToken cancellationToken)
     {
+        // A smart playlist is copied with its rules: the copy finds the tracks with its new owner's stars and plays.
+        if (source.Kind == PlaylistKind.Smart)
+            return await CreateAsync(new CreatePlaylistInput(string.IsNullOrWhiteSpace(name) ? source.Name : name, source.Description, false, null,
+                SmartPlaylists.ToInput(SmartPlaylists.Parse(source.SmartRules))), cancellationToken);
+
         var visible = catalog.Visible(access);
         var trackIds = await db.PlaylistEntries.Where(e => e.PlaylistId == source.Id && visible.Any(t => t.Id == e.TrackId))
             .OrderBy(e => e.Position).Select(e => e.TrackId).ToListAsync(cancellationToken);
@@ -194,6 +259,7 @@ public sealed class PlaylistService(
     {
         var (access, playlist) = await FindAsync(id, PlaylistRole.Collaborator, cancellationToken);
         RejectJam(playlist);
+        RejectSmart(playlist, "trackIds");
         if (input.TrackIds is not { Count: > 0 })
             throw ArcanistException.Field("trackIds", ErrorCodes.Required);
         await EnsureTracksVisibleAsync(access, input.TrackIds, cancellationToken);
@@ -224,6 +290,7 @@ public sealed class PlaylistService(
     {
         var (_, playlist) = await FindAsync(id, PlaylistRole.Collaborator, cancellationToken);
         RejectJam(playlist);
+        RejectSmart(playlist, "entryIds");
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.PlaylistEntries.Where(e => e.PlaylistId == id && entryIds.Contains(e.Id)).ExecuteDeleteAsync(cancellationToken);
         await RenumberAsync(id, keep: null, cancellationToken);
@@ -239,6 +306,7 @@ public sealed class PlaylistService(
     {
         var (_, playlist) = await FindAsync(id, PlaylistRole.Collaborator, cancellationToken);
         RejectJam(playlist);
+        RejectSmart(playlist, "entryIds");
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await RenumberAsync(id, (input.EntryIds, input.Position), cancellationToken);
         playlist.UpdatedAt = Now();
@@ -308,6 +376,9 @@ public sealed class PlaylistService(
     {
         var (access, playlist) = await FindAsync(id, PlaylistRole.Manager, cancellationToken);
         RejectJam(playlist);
+        // Its tracks would be the owner's stars and plays, and change by themselves: smart playlists are shared with users, not by link.
+        if (playlist.Kind == PlaylistKind.Smart)
+            throw new ArcanistException.Conflict(ErrorCodes.PlaylistIsSmart);
         if (!(await sharing.GetAsync(cancellationToken)).PublicLinks)
             throw new ArcanistException.Conflict(ErrorCodes.PublicLinksDisabled);
         if (!access.Has(Permissions.ShareLinks))
@@ -367,6 +438,13 @@ public sealed class PlaylistService(
     {
         if (playlist.Kind == PlaylistKind.Jam)
             throw new ArcanistException.Conflict(ErrorCodes.PlaylistIsJam);
+    }
+
+    /// <summary>A smart playlist's tracks come from its rules: they are not added, removed or moved by hand.</summary>
+    private static void RejectSmart(PlaylistEntity playlist, string field)
+    {
+        if (playlist.Kind == PlaylistKind.Smart)
+            throw ArcanistException.Field(field, ErrorCodes.PlaylistIsSmart);
     }
 
     /// <summary>Rewrites positions 0…n-1, optionally moving some entries to a position first.</summary>
@@ -465,6 +543,16 @@ public sealed class PlaylistService(
             .GroupBy(c => c.PlaylistId)
             .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Position).Select(c => c.ArtworkId!.Value).Distinct().Take(4).ToList());
 
+        // Smart playlists hold what their rules find now, for this user.
+        var smart = new Dictionary<Guid, SmartPlaylistRules>();
+        foreach (var p in playlists.Where(p => p.Kind == PlaylistKind.Smart))
+        {
+            var found = await SmartTracksAsync(access, p, cancellationToken);
+            totals[p.Id] = new { PlaylistId = p.Id, Count = found.Count, Duration = found.Sum(t => (long)t.DurationMs) };
+            covers[p.Id] = found.Take(50).Select(t => t.ArtworkId).OfType<Guid>().Distinct().Take(4).ToList();
+            smart[p.Id] = SmartPlaylists.Parse(p.SmartRules);
+        }
+
         var models = new List<Playlist>(playlists.Count);
         foreach (var p in playlists)
         {
@@ -486,12 +574,13 @@ public sealed class PlaylistService(
                 covers.GetValueOrDefault(p.Id) ?? [],
                 p.CreatedAt,
                 p.UpdatedAt,
-                p.Kind == PlaylistKind.Jam ? PlaylistType.JukeboxJam : PlaylistType.Normal,
+                p.Kind switch { PlaylistKind.Jam => PlaylistType.JukeboxJam, PlaylistKind.Smart => PlaylistType.Smart, _ => PlaylistType.Normal },
                 members.Where(c => users.ContainsKey(c.UserId))
                     .Select(c => new PlaylistMember(users[c.UserId], ToModel(c.Role)))
                     .OrderBy(m => m.User.Name).ToList(),
                 link,
-                jams.GetValueOrDefault(p.Id)));
+                jams.GetValueOrDefault(p.Id),
+                smart.GetValueOrDefault(p.Id)));
         }
         return models;
     }

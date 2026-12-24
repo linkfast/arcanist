@@ -280,6 +280,12 @@ public enum ApiFeature
 
     /// <summary>An extension that syncs music videos with their songs by itself (ULTIMATE inSYNC) is there and running.</summary>
     VideoAutoSync,
+
+    /// <summary>
+    /// Smart playlists (<c>Playlist.type</c> SMART): <c>createPlaylist</c>/<c>updatePlaylist</c> take <c>smart</c> rules
+    /// (ULTIMATE's), <c>Playlist.smart</c> returns them and <c>playlistEntries</c> lists what they find for the viewer.
+    /// </summary>
+    SmartPlaylists,
 }
 
 public sealed class ServerInfoService(

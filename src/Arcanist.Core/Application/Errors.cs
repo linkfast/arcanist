@@ -354,6 +354,11 @@ public static class ErrorCodes
     public const string JamNotHost = "jam_not_host";
     /// <summary>The playlist is the queue of a Jukebox Jam: change it through the Jam.</summary>
     public const string PlaylistIsJam = "playlist_is_jam";
+    /// <summary>
+    /// The playlist is a smart one: its tracks come from its rules, so entries are not added, removed or moved by hand,
+    /// and it has no public link.
+    /// </summary>
+    public const string PlaylistIsSmart = "playlist_is_smart";
     /// <summary>The Cloud plan's features need the Ultimate Cloud Plus extension (installed, on and running).</summary>
     public const string CloudPlusRequired = "cloud_plus_required";
     public const string VideoNotSyncable = "video_not_syncable";

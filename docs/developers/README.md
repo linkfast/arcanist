@@ -533,6 +533,47 @@ share it; only the owner deletes it. `Playlist.members` lists them, and `Playlis
 The subscription `playlistChanged(playlistId)` (or without it, for all the playlists the user sees) says when one
 changed or was deleted: read it again. `playlists(changedSince:)` still works for clients that poll.
 
+### Smart playlists
+
+On servers with `SMART_PLAYLISTS`, `createPlaylist` takes `smart` (and no `trackIds`) to make a playlist whose tracks
+are found by rules each time it is read, as ULTIMATE's smart playlists (the same rules, so the apps can keep theirs in
+step). `Playlist.type` is `SMART` and `Playlist.smart` returns the rules; `updatePlaylist` with `smart` replaces them
+(null keeps them; a normal playlist never takes them: `invalid_format` on `smart`).
+
+```graphql
+mutation {
+  createPlaylist(input: {
+    name: "Recent favourites", isPublic: false
+    smart: { match: ALL, order: MOST_PLAYED, limit: 50, rules: [
+      { field: STARRED, operator: IS_TRUE }
+      { field: DATE_ADDED, operator: IN_LAST, value: "90" }
+    ] }
+  }) { id type trackCount durationMs }
+}
+query { playlist(id: "…") { smart { match rules { field operator value value2 } limit order } } }
+```
+
+- `match`: `ALL` (default) or `ANY`. No rules: every track the user can play.
+- Fields and their operators: text (`TITLE`, `ARTIST` —any performer or the album artist—, `ALBUM`, `GENRE`, `FORMAT`
+  —a copy's extension: `FLAC`, `MP3`…—) take `CONTAINS`, `NOT_CONTAINS`, `IS`, `IS_NOT`, `STARTS_WITH`, ignoring case
+  and accents; numbers (`YEAR`, `PLAYS`, `DURATION` in minutes, `BPM` —tagged, else measured—) take `IS`, `IS_NOT`
+  (both ±0.5), `GREATER_THAN`, `LESS_THAN`, `BETWEEN` (`value` and `value2` in any order), written with a dot or a
+  comma; dates (`DATE_ADDED`, `LAST_PLAYED`) take `IN_LAST`, `NOT_IN_LAST` a number of days (never played is never in
+  the last days); `STARRED` takes `IS_TRUE`, `IS_FALSE`; `QUALITY` takes `AT_LEAST`, `IS`, `IS_NOT` with `STANDARD`,
+  `LOSSLESS` or `HI_RES` (a lossless copy above 16 bits or 48 kHz).
+- A rule that cannot be read (an empty or wrong number, an operator its field does not take) is ignored, not an error.
+  Errors: `limit` not positive, more than 50 rules or a value over 500 characters (`invalid_format` under `smart`).
+- `order` (`ARTIST` by default, `TITLE`, `MOST_PLAYED`, `LEAST_PLAYED`, `RECENTLY_ADDED`, `OLDEST_ADDED`,
+  `RECENTLY_PLAYED`, `NEWEST`, `RANDOM`) also says which tracks `limit` keeps; at most 10,000 in any case. `RANDOM` is
+  shuffled again each day (UTC) and when the rules change, and stays the same for every page in between.
+- **Whose data:** StarTracks and plays are the owner's; the libraries are the viewer's. A member or a public playlist's
+  viewer sees the owner's picks among what they can play; `copyPlaylist` makes a smart playlist of their own with the
+  same rules.
+- `playlistEntries` pages what the rules find now (`trackCount` and `durationMs` too); an entry's `id` is its track's.
+  `addPlaylistTracks`, `removePlaylistEntries` and `movePlaylistEntries` answer `validation_failed` with
+  `playlist_is_smart`. Smart playlists have no public link (`createPlaylistLink`: `playlist_is_smart`). What they find
+  changes with the library and the plays without `playlistChanged` or `changedSince`: read their entries again.
+
 ### Public links and previews
 
 When an administrator allows it (`sharing.publicLinks`, Settings → Sharing; off at first) and the user has

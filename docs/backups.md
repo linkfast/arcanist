@@ -98,7 +98,7 @@ Per user:
 - ratings, with their dates;
 - play counts;
 - every play, with its original id so restoring twice adds it once;
-- playlists, with their entries and collaborators (by user name).
+- playlists, with their entries and collaborators (by user name); a smart playlist has no entries but its rules (`smart`: `match`, `rules`, `limit`, `order`, as in the API) and no `.m3u8`.
 
 Tracks are referred to by their id in `catalog.json.gz`.
 

@@ -17,7 +17,7 @@ public sealed partial class Query
         playlists.GetAsync(id, cancellationToken);
 
     [Name("playlistEntries")]
-    [Description("A playlist's tracks in order, page by page (100 by default, at most 1000).")]
+    [Description("A playlist's tracks in order, page by page (100 by default, at most 1000). A smart playlist's are those its rules find now for the user (an entry's id is its track's).")]
     public static Task<PlaylistEntryPage> PlaylistEntries([Id] Guid playlistId, string? after, int? first,
         [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.EntriesAsync(playlistId, after, first, cancellationToken);
@@ -31,11 +31,12 @@ public sealed partial class Query
 public sealed partial class Mutation
 {
     [Name("createPlaylist")]
+    [Description("A playlist of the user's own. With `smart`, a smart playlist (SMART_PLAYLISTS): its tracks are found by its rules each time it is read, and it takes no trackIds.")]
     public static Task<Playlist> CreatePlaylist(CreatePlaylistInput input, [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.CreateAsync(input, cancellationToken);
 
     [Name("updatePlaylist")]
-    [Description("Renames, describes and makes a playlist public or not. Owner and managers.")]
+    [Description("Renames, describes and makes a playlist public or not, and changes a smart playlist's rules (`smart`). Owner and managers.")]
     public static Task<Playlist> UpdatePlaylist([Id] Guid id, UpdatePlaylistInput input, [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.UpdateAsync(id, input, cancellationToken);
 
@@ -48,24 +49,24 @@ public sealed partial class Mutation
     }
 
     [Name("copyPlaylist")]
-    [Description("Makes a private playlist of the user's own with the tracks of one they can see.")]
+    [Description("Makes a private playlist of the user's own with the tracks of one they can see (of a smart playlist, a smart playlist with its rules).")]
     public static Task<Playlist> CopyPlaylist([Id] Guid id, string? name, [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.CopyAsync(id, name, cancellationToken);
 
     [Name("addPlaylistTracks")]
-    [Description("Adds tracks at the end or at a position. Owner and collaborators.")]
+    [Description("Adds tracks at the end or at a position. Owner and collaborators; not in a smart playlist (playlist_is_smart).")]
     public static Task<Playlist> AddPlaylistTracks([Id] Guid playlistId, AddPlaylistTracksInput input,
         [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.AddTracksAsync(playlistId, input, cancellationToken);
 
     [Name("removePlaylistEntries")]
-    [Description("Removes entries. Owner and collaborators.")]
+    [Description("Removes entries. Owner and collaborators; not in a smart playlist (playlist_is_smart).")]
     public static Task<Playlist> RemovePlaylistEntries([Id] Guid playlistId, [Id] IReadOnlyList<Guid> entryIds,
         [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.RemoveEntriesAsync(playlistId, entryIds, cancellationToken);
 
     [Name("movePlaylistEntries")]
-    [Description("Moves entries together to a position, keeping their order. Owner and collaborators.")]
+    [Description("Moves entries together to a position, keeping their order. Owner and collaborators; not in a smart playlist (playlist_is_smart).")]
     public static Task<Playlist> MovePlaylistEntries([Id] Guid playlistId, MovePlaylistEntriesInput input,
         [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.MoveEntriesAsync(playlistId, input, cancellationToken);
@@ -83,7 +84,7 @@ public sealed partial class Mutation
         playlists.SetMembersAsync(playlistId, members, cancellationToken);
 
     [Name("createPlaylistLink")]
-    [Description("Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise).")]
+    [Description("Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise); not for smart playlists (playlist_is_smart).")]
     public static Task<Playlist> CreatePlaylistLink([Id] Guid playlistId, [FromServices] PlaylistService playlists, CancellationToken cancellationToken) =>
         playlists.CreateLinkAsync(playlistId, cancellationToken);
 

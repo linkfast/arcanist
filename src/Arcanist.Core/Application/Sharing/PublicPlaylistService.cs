@@ -115,7 +115,8 @@ public sealed class PublicPlaylistService(
     {
         if (string.IsNullOrEmpty(token) || token.Length > 64 || !(await sharing.GetAsync(cancellationToken)).PublicLinks)
             throw new ArcanistException.NotFound();
-        var playlist = await db.Playlists.AsNoTracking().SingleOrDefaultAsync(p => p.LinkToken == token, cancellationToken)
+        // Smart playlists have no public link (playlist_is_smart when making one).
+        var playlist = await db.Playlists.AsNoTracking().SingleOrDefaultAsync(p => p.LinkToken == token && p.Kind != PlaylistKind.Smart, cancellationToken)
                        ?? throw new ArcanistException.NotFound();
         // The owner must still be able to share it: a disabled account, or one without the permission, shares nothing.
         var owner = await users.GetUserAsync(playlist.OwnerId, cancellationToken);

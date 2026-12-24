@@ -64,7 +64,8 @@ internal sealed partial class MstreamExtension
     private static async Task<IResult> RemoveFromPlaylistAsync(MstreamCall call)
     {
         var number = call.Body.Int("id") ?? call.Body.Int("lokiid") ?? throw MstreamException.Invalid("id");
-        foreach (var playlist in await EditablePlaylistsAsync(call))
+        // Smart playlists have no entries to remove (their songs come from their rules).
+        foreach (var playlist in (await EditablePlaylistsAsync(call)).Where(p => p.Type != PlaylistType.Smart))
         {
             var entry = (await EntriesAsync(call, playlist.Id)).FirstOrDefault(e => EntryNumber(e.Id) == number);
             if (entry is null)

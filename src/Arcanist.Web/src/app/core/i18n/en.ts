@@ -3749,6 +3749,7 @@ export const en: Dictionary = {
     jam_host_online: 'The host is still connected: nobody else can play this Jam.',
     jam_not_host: 'Only the host (the player it plays on) can do that.',
     playlist_is_jam: 'It is the queue of a Jukebox Jam: change it from the Jam.',
+    playlist_is_smart: 'It is a smart playlist: its songs come from its rules, so they are not added, removed or moved by hand, and it has no public link.',
     unexpected: 'Something went wrong. Please try again.',
     network: 'Cannot reach the server.',
     unauthorized: 'Your session has expired. Please sign in again.',

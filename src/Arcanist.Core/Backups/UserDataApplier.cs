@@ -136,10 +136,12 @@ internal static class UserDataApplier
                 Description = source.Description,
                 SearchText = FullTextSearch.Text(source.Name, source.Description),
                 IsPublic = source.IsPublic,
+                Kind = source.Smart is null ? PlaylistKind.Normal : PlaylistKind.Smart,
+                SmartRules = source.Smart is { } smart ? Application.Playlists.SmartPlaylists.Serialize(smart) : null,
                 CreatedAt = source.CreatedAt,
                 UpdatedAt = now,
             };
-            foreach (var entry in source.Entries.Take(Application.Playlists.PlaylistService.MaxEntries))
+            foreach (var entry in (source.Smart is null ? source.Entries : []).Take(Application.Playlists.PlaylistService.MaxEntries))
             {
                 if (!matches.TryGetValue(entry.Track, out var trackId))
                 {

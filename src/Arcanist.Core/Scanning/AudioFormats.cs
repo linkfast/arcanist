@@ -30,9 +30,11 @@ public static class AudioFormats
 
     public static bool IsCueSheet(string path) => path.EndsWith(".cue", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The extensions (lowercase, with their dot) of the formats that keep all of the original audio.</summary>
+    public static IReadOnlyList<string> LosslessExtensions { get; } = [".flac", ".wav", ".aif", ".aiff", ".ape", ".wv", ".tta", ".dsf", ".dff"];
+
     /// <summary>Formats that keep all of the original audio.</summary>
-    public static bool IsLossless(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".flac" or ".wav" or ".aif" or ".aiff" or ".ape" or ".wv" or ".tta" or ".dsf" or ".dff";
+    public static bool IsLossless(string path) => LosslessExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
     /// <summary>The path without its extension, to pair a file with its sidecars.</summary>
     public static string WithoutExtension(string path)

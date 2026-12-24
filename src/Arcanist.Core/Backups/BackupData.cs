@@ -62,6 +62,7 @@ internal sealed record BackupPlayCount(Guid Track, int PlayCount, int SkipCount,
 internal sealed record BackupPlay(Guid Id, Guid Track, DateTime PlayedAt, int PlayedMs, bool Counted, bool Skipped, string? Client);
 
 /// <param name="Collaborators">Their user names.</param>
+/// <param name="Smart">The rules of a smart playlist (it has no entries); null for the others.</param>
 internal sealed record BackupPlaylist(
     Guid Id,
     string Name,
@@ -69,7 +70,8 @@ internal sealed record BackupPlaylist(
     bool IsPublic,
     DateTime CreatedAt,
     List<string> Collaborators,
-    List<BackupPlaylistEntry> Entries);
+    List<BackupPlaylistEntry> Entries,
+    Application.Playlists.SmartPlaylistRules? Smart = null);
 
 internal sealed record BackupPlaylistEntry(Guid Track, DateTime AddedAt, string? AddedBy);
 
@@ -170,7 +172,8 @@ internal sealed class BackupDataExtra(IArcanistDbContextFactory databases, Artwo
                 p.Id, p.Name, p.Description, p.IsPublic, p.CreatedAt,
                 p.Collaborators.Select(c => names.GetValueOrDefault(c.UserId)).OfType<string>().ToList(),
                 p.Entries.OrderBy(e => e.Position)
-                    .Select(e => new BackupPlaylistEntry(e.TrackId, e.AddedAt, e.AddedByUserId is { } by ? names.GetValueOrDefault(by) : null)).ToList())).ToList()))
+                    .Select(e => new BackupPlaylistEntry(e.TrackId, e.AddedAt, e.AddedByUserId is { } by ? names.GetValueOrDefault(by) : null)).ToList(),
+                p.Kind == PlaylistKind.Smart ? Application.Playlists.SmartPlaylists.Parse(p.SmartRules) : null)).ToList()))
             .Where(u => u.Ratings.Count + u.PlayCounts.Count + u.Plays.Count + u.Playlists.Count > 0)
             .ToList());
     }
@@ -264,7 +267,8 @@ internal sealed class BackupDataExtra(IArcanistDbContextFactory databases, Artwo
         {
             var owner = PathTemplate.SanitizeName(user.UserName);
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var playlist in user.Playlists)
+            // A smart playlist's songs are not stored: its rules are in the user data.
+            foreach (var playlist in user.Playlists.Where(p => p.Smart is null))
             {
                 var name = PathTemplate.SanitizeName(playlist.Name);
                 var file = name;

@@ -40,7 +40,8 @@ internal static class MigrationData
                     p.Id, p.Name, p.Description, p.IsPublic, p.CreatedAt,
                     p.Collaborators.Select(c => names.GetValueOrDefault(c.UserId)).OfType<string>().ToList(),
                     p.Entries.OrderBy(e => e.Position)
-                        .Select(e => new BackupPlaylistEntry(e.TrackId, e.AddedAt, e.AddedByUserId is { } by ? names.GetValueOrDefault(by) : null)).ToList())).ToList()))
+                        .Select(e => new BackupPlaylistEntry(e.TrackId, e.AddedAt, e.AddedByUserId is { } by ? names.GetValueOrDefault(by) : null)).ToList(),
+                    p.Kind == PlaylistKind.Smart ? Application.Playlists.SmartPlaylists.Parse(p.SmartRules) : null)).ToList()))
             .ToList());
     }
 

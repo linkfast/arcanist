@@ -98,8 +98,14 @@ public sealed class Playlist : Entity
     /// <summary>Every user of the server can see it (and copy it); only its owner and collaborators change it.</summary>
     public bool IsPublic { get; set; }
 
-    /// <summary>A normal playlist, or the queue of a Jukebox Jam (<see cref="JamSession"/>).</summary>
+    /// <summary>A normal playlist, the queue of a Jukebox Jam (<see cref="JamSession"/>) or a smart playlist.</summary>
     public PlaylistKind Kind { get; set; }
+
+    /// <summary>
+    /// The rules of a smart playlist, as JSON (<c>SmartPlaylists.Serialize</c>); null for the others. A smart playlist has
+    /// no entries: its tracks are found by these rules each time it is read.
+    /// </summary>
+    public string? SmartRules { get; set; }
 
     /// <summary>
     /// The token of its public link (anyone with it sees the playlist and hears previews), or null without one. Kept as
@@ -156,6 +162,9 @@ public enum PlaylistKind
 
     /// <summary>The queue of a Jukebox Jam.</summary>
     Jam,
+
+    /// <summary>Its tracks are found by rules (<see cref="Playlist.SmartRules"/>) each time it is read: it has no entries.</summary>
+    Smart,
 }
 
 /// <summary>What a user the playlist is shared with can do.</summary>

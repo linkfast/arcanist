@@ -3797,6 +3797,7 @@ export const es: Dictionary = {
     jam_host_online: 'El anfitrión sigue conectado: nadie más puede hacer sonar este Jam.',
     jam_not_host: 'Solo el anfitrión (el reproductor donde suena) puede hacer eso.',
     playlist_is_jam: 'Es la cola de un Jukebox Jam: cámbiala desde el Jam.',
+    playlist_is_smart: 'Es una playlist inteligente: sus canciones salen de sus reglas, así que no se añaden, quitan ni mueven a mano, y no tiene enlace público.',
     unexpected: 'Algo salió mal. Inténtalo de nuevo.',
     network: 'No se puede contactar con el servidor.',
     unauthorized: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',

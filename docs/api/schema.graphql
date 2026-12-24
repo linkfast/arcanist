@@ -189,7 +189,7 @@ type Query {
   playlists(changedSince: DateTime): [Playlist!]!
   "A playlist by id. Playlists the user cannot see are reported as not found."
   playlist(id: ID!): Playlist!
-  "A playlist's tracks in order, page by page (100 by default, at most 1000)."
+  "A playlist's tracks in order, page by page (100 by default, at most 1000). A smart playlist's are those its rules find now for the user (an entry's id is its track's)."
   playlistEntries(playlistId: ID!, after: String, first: Int): PlaylistEntryPage!
   "The server's other active users, to invite as playlist collaborators."
   shareableUsers: [UserReference!]!
@@ -1131,6 +1131,7 @@ type Playlist {
   members: [PlaylistMember!]!
   link: PlaylistLink
   jukeboxJamCode: String
+  smart: SmartPlaylistRules
 }
 
 enum PlaylistRole {
@@ -1143,6 +1144,7 @@ enum PlaylistRole {
 enum PlaylistType {
   NORMAL
   JUKEBOX_JAM
+  SMART
 }
 
 type PlaylistMember {
@@ -1160,6 +1162,69 @@ type PlaylistLink {
   token: String!
   url: String!
   createdAt: DateTime!
+}
+
+type SmartPlaylistRules {
+  match: SmartPlaylistMatch!
+  rules: [SmartPlaylistRule!]!
+  limit: Int
+  order: SmartPlaylistOrder!
+}
+
+enum SmartPlaylistMatch {
+  ALL
+  ANY
+}
+
+type SmartPlaylistRule {
+  field: SmartPlaylistField!
+  operator: SmartPlaylistOperator!
+  value: String
+  value2: String
+}
+
+enum SmartPlaylistField {
+  TITLE
+  ARTIST
+  ALBUM
+  GENRE
+  YEAR
+  QUALITY
+  STARRED
+  PLAYS
+  DATE_ADDED
+  LAST_PLAYED
+  DURATION
+  BPM
+  FORMAT
+}
+
+enum SmartPlaylistOperator {
+  CONTAINS
+  NOT_CONTAINS
+  IS
+  IS_NOT
+  STARTS_WITH
+  GREATER_THAN
+  LESS_THAN
+  BETWEEN
+  AT_LEAST
+  IN_LAST
+  NOT_IN_LAST
+  IS_TRUE
+  IS_FALSE
+}
+
+enum SmartPlaylistOrder {
+  ARTIST
+  TITLE
+  MOST_PLAYED
+  LEAST_PLAYED
+  RECENTLY_ADDED
+  OLDEST_ADDED
+  RECENTLY_PLAYED
+  NEWEST
+  RANDOM
 }
 
 type MixTracks {
@@ -3454,6 +3519,7 @@ enum ApiFeature {
   MY_CLOUD_VIDEO_UPLOADS
   MANUAL_VIDEO_SYNC
   VIDEO_AUTO_SYNC
+  SMART_PLAYLISTS
 }
 
 type LegalTerms {
@@ -3978,24 +4044,25 @@ type Mutation {
   copyReceivedShare(input: CopyReceivedShareInput!): ReceivedShare!
   "Accepts another server's share with its invitation link: its libraries become one library here, scanned at once (nothing is downloaded: the music streams from that server). Administrators only, with a recent authentication."
   acceptShare(link: String!): ReceivedShare!
+  "A playlist of the user's own. With `smart`, a smart playlist (SMART_PLAYLISTS): its tracks are found by its rules each time it is read, and it takes no trackIds."
   createPlaylist(input: CreatePlaylistInput!): Playlist!
-  "Renames, describes and makes a playlist public or not. Owner and managers."
+  "Renames, describes and makes a playlist public or not, and changes a smart playlist's rules (`smart`). Owner and managers."
   updatePlaylist(id: ID!, input: UpdatePlaylistInput!): Playlist!
   "Owner only."
   deletePlaylist(id: ID!): Boolean!
-  "Makes a private playlist of the user's own with the tracks of one they can see."
+  "Makes a private playlist of the user's own with the tracks of one they can see (of a smart playlist, a smart playlist with its rules)."
   copyPlaylist(id: ID!, name: String): Playlist!
-  "Adds tracks at the end or at a position. Owner and collaborators."
+  "Adds tracks at the end or at a position. Owner and collaborators; not in a smart playlist (playlist_is_smart)."
   addPlaylistTracks(playlistId: ID!, input: AddPlaylistTracksInput!): Playlist!
-  "Removes entries. Owner and collaborators."
+  "Removes entries. Owner and collaborators; not in a smart playlist (playlist_is_smart)."
   removePlaylistEntries(playlistId: ID!, entryIds: [ID!]!): Playlist!
-  "Moves entries together to a position, keeping their order. Owner and collaborators."
+  "Moves entries together to a position, keeping their order. Owner and collaborators; not in a smart playlist (playlist_is_smart)."
   movePlaylistEntries(playlistId: ID!, input: MovePlaylistEntriesInput!): Playlist!
   "Replaces the users who can add, remove and reorder the playlist's tracks (those listed edit it, or still manage it; those who only listen stay). Owner and managers. See setPlaylistMembers."
   setPlaylistCollaborators(playlistId: ID!, userIds: [ID!]!): Playlist!
   "Replaces the users the playlist is shared with and what each can do: LISTEN, EDIT (add, remove and reorder tracks) or MANAGE (also rename it, share it and manage its public link). Owner and managers."
   setPlaylistMembers(playlistId: ID!, members: [PlaylistMemberInput!]!): Playlist!
-  "Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise)."
+  "Gives the playlist a public link (or returns the one it has): anyone with it sees the playlist and hears 30-second previews. Owner and managers with SHARE_LINKS, when the server allows public links (public_links_disabled otherwise); not for smart playlists (playlist_is_smart)."
   createPlaylistLink(playlistId: ID!): Playlist!
   "Removes the playlist's public link: it no longer opens. Owner and managers."
   revokePlaylistLink(playlistId: ID!): Playlist!
@@ -4772,12 +4839,28 @@ input CreatePlaylistInput {
   description: String
   isPublic: Boolean!
   trackIds: [ID!]
+  smart: SmartPlaylistRulesInput
+}
+
+input SmartPlaylistRulesInput {
+  rules: [SmartPlaylistRuleInput!]!
+  match: SmartPlaylistMatch
+  limit: Int
+  order: SmartPlaylistOrder
+}
+
+input SmartPlaylistRuleInput {
+  field: SmartPlaylistField!
+  operator: SmartPlaylistOperator!
+  value: String
+  value2: String
 }
 
 input UpdatePlaylistInput {
   name: String!
   description: String
   isPublic: Boolean!
+  smart: SmartPlaylistRulesInput
 }
 
 input AddPlaylistTracksInput {
